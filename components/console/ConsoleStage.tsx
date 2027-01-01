@@ -384,7 +384,9 @@ export function ConsoleStage({content}: {content: ConsoleContent}) {
   const webglOk = useWebgl()
   const router = useRouter()
   // A post, a shader or a 404 is up over the console.
-  const pathname = usePathname()
+  // Vercel rebuilds the front page under the name `/index` (vercel/next.js#95648).
+  const path = usePathname()
+  const pathname = path === '/index' ? '/' : path
   const away = viewAt(pathname, content) === null
   // Someone who came for a post should not download a console they cannot see.
   const [shown, setShown] = useState(!away)
