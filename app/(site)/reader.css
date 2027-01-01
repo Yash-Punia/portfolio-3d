@@ -113,6 +113,37 @@ body:not(:has(.reader)) [data-glass] {
 .reader-bar :is(a, button):hover {
   color: var(--ink);
 }
+.bar-icon {
+  display: none;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.bar-reset {
+  animation: bar-done 900ms;
+}
+.bar-copy[data-copied='yes'] {
+  color: var(--accent);
+}
+.bar-copy[data-copied='no'] {
+  color: #ff8a75;
+}
+@keyframes bar-done {
+  0%,
+  60% {
+    color: var(--accent);
+  }
+}
+@keyframes bar-turn {
+  from {
+    rotate: 360deg;
+  }
+}
 .reader-mini {
   position: relative;
   width: 58px;
@@ -576,11 +607,55 @@ body:not(:has(.reader)) [data-glass] {
   .reader-bar {
     padding: 0 16px;
   }
+  /* Icons for words. The words stay for a screen reader. */
   .reader-bar > div {
-    gap: 18px;
+    gap: 4px;
+    margin-right: -11px;
+  }
+  .reader-bar button {
+    justify-content: center;
+    min-width: 44px;
   }
   .reader-wide {
     display: none;
+  }
+  .bar-icon {
+    display: block;
+  }
+  .bar-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .reader-bar .bar-copy {
+    display: grid;
+    place-items: center;
+    gap: 0;
+  }
+  .bar-copy .bar-icon {
+    grid-area: 1/1;
+    transition:
+      opacity 160ms,
+      scale 260ms cubic-bezier(0.3, 1.6, 0.6, 1);
+  }
+  .bar-copy:not([data-copied]) .bar-icon:not([data-icon='copy']),
+  .bar-copy[data-copied] .bar-icon[data-icon='copy'],
+  .bar-copy[data-copied='yes'] [data-icon='cross'],
+  .bar-copy[data-copied='no'] [data-icon='check'] {
+    opacity: 0;
+    scale: 0.4;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .bar-reset .bar-icon {
+      animation: bar-turn 550ms cubic-bezier(0.3, 0.7, 0.2, 1);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bar-copy .bar-icon {
+      transition: none;
+    }
   }
   .post {
     padding: 40px 20px 120px;
