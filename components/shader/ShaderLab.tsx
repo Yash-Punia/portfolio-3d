@@ -18,6 +18,7 @@ import {
 } from '@/components/shader/godot'
 import {Scene, type SceneMessage} from '@/components/shader/Scene'
 import {backdrop, runsHere, ShaderCanvas, STILL_AT} from '@/components/shader/ShaderCanvas'
+import {Icon} from '@/components/reader/Icon'
 import {Page} from '@/components/reader/Page'
 import {ReaderBar} from '@/components/reader/ReaderBar'
 
@@ -131,7 +132,10 @@ export function ShaderLab({shader, shaders}: {shader: Shader; shaders: Shader[]}
   const [uniforms, setUniforms] = useState(() => uniformsOf(published))
   const [playing, setPlaying] = useState<boolean | null>(null)
   const isPlaying = !useReducedMotion() ? playing !== false : playing === true
-  const [copied, setCopied] = useState<string | null>(null)
+  const [copied, setCopied] = useState<'yes' | 'no' | null>(null)
+  const copiedFor = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  /** Counted, so that every press plays the turn again. */
+  const [resets, setResets] = useState(0)
 
   /** The scene: not asked for, loading (with how much has arrived), or up. */
   const [stage, setStage] = useState<'off' | 'loading' | 'on'>('off')
@@ -306,16 +310,18 @@ export function ShaderLab({shader, shaders}: {shader: Shader; shaders: Shader[]}
     turned.current = null
     setCode(original)
     compile(original)
+    setResets(resets + 1)
   }
 
   async function copy() {
     try {
       await navigator.clipboard.writeText(code)
-      setCopied('Copied')
+      setCopied('yes')
     } catch {
-      setCopied('Copying is blocked')
+      setCopied('no')
     }
-    setTimeout(() => setCopied(null), 1600)
+    clearTimeout(copiedFor.current)
+    copiedFor.current = setTimeout(() => setCopied(null), 1600)
   }
 
   const lines = useMemo(() => code.split('\n').length, [code])
@@ -329,7 +335,10 @@ export function ShaderLab({shader, shaders}: {shader: Shader; shaders: Shader[]}
               {isPlaying ? 'Pause' : 'Play'}
             </button>
             <button onClick={reset} type="button">
-              Reset
+              <span className={resets ? 'bar-reset' : undefined} key={resets}>
+                <Icon name="reset" />
+                <span className="bar-word">Reset</span>
+              </span>
             </button>
           </>
         ) : null}
@@ -338,10 +347,18 @@ export function ShaderLab({shader, shaders}: {shader: Shader; shaders: Shader[]}
             Stop
           </button>
         ) : null}
-        <button onClick={copy} type="button">
-          <span aria-live="polite">{copied ?? 'Copy code'}</span>
+        <button className="bar-copy" data-copied={copied} onClick={copy} type="button">
+          <Icon name="copy" />
+          <Icon name="check" />
+          <Icon name="cross" />
+          <span aria-live="polite" className="bar-word">
+            {copied === 'yes' ? 'Copied' : copied === 'no' ? 'Copying is blocked' : 'Copy code'}
+          </span>
         </button>
       </ReaderBar>
+      <p className="sr-only" role="status">
+        {resets ? <span key={resets}>Code reset</span> : null}
+      </p>
 
       <main className="lab">
         <div className="lab-code">

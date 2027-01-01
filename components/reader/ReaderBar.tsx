@@ -4,6 +4,8 @@ import Link from 'next/link'
 import {useRouter} from 'next/navigation'
 import {useEffect, useRef, type ReactNode} from 'react'
 
+import {Icon} from '@/components/reader/Icon'
+
 /**
  * The strip along the top of a page: the console, put down and small, which is
  * the way back to it. Its screen shows `screen` when it is given one, and
@@ -45,10 +47,11 @@ export function ReaderBar({
   return (
     <header className="reader-bar">
       <Link href={href}>
+        <Icon name="back" />
         <span aria-hidden className="reader-mini">
           <span>{screen ?? <i ref={fill} />}</span>
         </span>
-        <span>
+        <span className="bar-word">
           Back<span className="reader-wide"> to console</span>
         </span>
       </Link>

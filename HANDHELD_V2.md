@@ -275,6 +275,8 @@ by priority.
   animates. It is off the page so that losing it does not trip the console's own 3D fallback.
 - The page has code on the left; on the right, the shader, its parameters directly below, then the
   others. On a phone the shader sticks to the top.
+- On a phone, Back, Reset and Copy in the top bar are icons (`reader/Icon.tsx`). Copy turns into a tick, or a
+  cross if the browser refuses; Reset turns once and flashes green. Reduced motion keeps the colour only.
 - The code text is the only state. A control rewrites its own `uniform` line, so Copy gives what is on
   screen. Edits are never saved. A version that fails to compile leaves the last good one running.
 - `godot.ts` runs `canvas_item` shaders' `fragment()`. Not supported: `varying`, `#include`, `light()`,
