@@ -11,11 +11,12 @@ import {
   type ConsoleContent,
   type Project,
 } from '@/components/console/content'
-import {SCREENS} from '@/components/console/device'
+import {screensOf} from '@/components/console/routes'
 import {useConsole} from '@/components/console/store'
 import {FONT} from '@/components/console/tokens'
 import {useT, usePalette} from '@/components/console/tune'
 import {GalleryImage, KeyArt} from '@/components/screen/media'
+import {Blog, Lab} from '@/components/screen/library'
 import {
   BackToGames,
   Avatar,
@@ -38,7 +39,7 @@ import {
 } from '@/components/screen/parts'
 
 /** The top strip: the tabs, and a counter or a pager on the right. */
-function TopBar({right}: {right?: ReactNode}) {
+function TopBar({content, right}: {content: ConsoleContent; right?: ReactNode}) {
   const t = useT()
   const C = usePalette()
   return (
@@ -61,7 +62,7 @@ function TopBar({right}: {right?: ReactNode}) {
         height={30}
         idle={C.soft}
         idlePadding="0 13px"
-        screens={SCREENS}
+        screens={screensOf(content)}
       />
       {right}
     </div>
@@ -104,6 +105,7 @@ function Games({content, project}: {content: ConsoleContent; project: Project}) 
       />
 
       <TopBar
+        content={content}
         right={
           <div
             style={{fontFamily: FONT.mono, fontSize: 11, color: C.muted, letterSpacing: '.06em'}}
@@ -363,7 +365,7 @@ function About({content}: {content: ConsoleContent}) {
 
   return (
     <>
-      <TopBar />
+      <TopBar content={content} />
       <div
         style={{
           position: 'absolute',
@@ -426,7 +428,7 @@ export function DeskScreen({content}: {content: ConsoleContent}) {
   const index = useConsole((state) => state.gameIndex)
   const project = content.projects[index]
   // A change of screen fades in, and so does each step between project pages.
-  const view = screen === 'about' ? 'about' : isProjectOpen ? `page-${project?._id}` : 'games'
+  const view = screen !== 'games' ? screen : isProjectOpen ? `page-${project?._id}` : 'games'
 
   return (
     <Glass
@@ -437,11 +439,15 @@ export function DeskScreen({content}: {content: ConsoleContent}) {
       width={t.deskGlassWidth}
     >
       <div className="scr-fade" key={view} style={{position: 'absolute', inset: 0}}>
-        {screen === 'about' ? (
+        {screen === 'lab' ? (
+          <Lab compact={false} content={content} top={<TopBar content={content} />} />
+        ) : screen === 'blog' ? (
+          <Blog compact={false} content={content} top={<TopBar content={content} />} />
+        ) : screen === 'about' ? (
           <About content={content} />
         ) : !project ? (
           <>
-            <TopBar />
+            <TopBar content={content} />
             <Empty />
           </>
         ) : isProjectOpen ? (

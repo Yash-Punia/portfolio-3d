@@ -64,7 +64,7 @@ moved or handed over, and because steps 3, 5 and 6 are still open.
 Import `Yash-Punia/portfolio-3d` at [vercel.com/new](https://vercel.com/new). The framework, the
 build command and the output are all detected — nothing to configure.
 
-### 2. Set the environment variables — the four below are set
+### 2. Set the environment variables
 
 In **Settings → Environment Variables**, add every key from `.env.example` to **Production**,
 **Preview** and **Development**:
@@ -77,6 +77,8 @@ In **Settings → Environment Variables**, add every key from `.env.example` to 
 | `NEXT_PUBLIC_SANITY_API_VERSION` | From `.env.local`                                                    |
 | `SANITY_API_READ_TOKEN`          | A **Viewer** token from sanity.io/manage → API → Tokens              |
 | `SANITY_REVALIDATE_SECRET`       | A long random string you invent; used by the webhook and by previews |
+| `GITHUB_SHADERS_TOKEN`           | Fine-grained, `shader-library-godot` only, Contents: read-only       |
+| `GITHUB_WEBHOOK_SECRET`          | Another long random string; the same one as in the webhook below     |
 
 `NEXT_PUBLIC_SITE_URL` is baked in at build time, so changing it needs a redeploy. The two
 server-only secrets are read at request time, but an environment change only reaches a **new**
@@ -99,12 +101,22 @@ In sanity.io/manage → **API → Webhooks**, create a webhook:
 - **URL** — `https://portfolio-3d-five-inky.vercel.app/api/revalidate`
 - **Dataset** — `production`
 - **Trigger on** — Create, Update, Delete
-- **Filter** — `_type in ["siteSettings", "socialLink", "project", "timelineEntry"]`
+- **Filter** — `_type in ["siteSettings", "socialLink", "project", "timelineEntry", "post"]`
 - **Projection** — `{_type}`
 - **HTTP method** — `POST`
 - **Secret** — the value of `SANITY_REVALIDATE_SECRET`, revealed in Vercel → Settings → Environment Variables
 
-Publish anything in the Studio and the change is live on the next page load. Nothing rebuilds.
+Publish anything in the Studio, then load the page twice: the first visit fetches the change and the
+second shows it. Nothing rebuilds, and if Sanity or GitHub is down the old page stays up.
+
+**Shaders** come from the `shader-library-godot` repo instead. In that repo's **Settings → Webhooks**, add:
+
+- **Payload URL** — `https://portfolio-3d-five-inky.vercel.app/api/github`
+- **Content type** — `application/json`
+- **Secret** — the value of `GITHUB_WEBHOOK_SECRET`
+- **Events** — pick individual ones: **Pushes** and **Releases**
+
+Without it a push still appears, within about a minute.
 
 ### 5. Previewing unpublished work — works now
 

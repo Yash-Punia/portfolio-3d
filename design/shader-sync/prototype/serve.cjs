@@ -1,0 +1,5 @@
+const http=require('http'),fs=require('fs'),p=require('path'),root=process.argv[2]
+const T={'.html':'text/html','.js':'text/javascript','.wasm':'application/wasm'}
+const CSP="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.sanity.io; font-src 'self' data:; connect-src 'self' https://*.sanity.io wss://*.api.sanity.io; media-src 'self' https://cdn.sanity.io; worker-src 'self' blob:; frame-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"
+http.createServer((q,r)=>{const f=p.join(root,decodeURIComponent(q.url.split('?')[0]).replace(/\/$/,'/index.html'));if(!f.startsWith(p.normalize(root))||!fs.existsSync(f))return r.writeHead(404).end()
+r.writeHead(200,{'content-type':T[p.extname(f)]??'application/octet-stream','access-control-allow-origin':'*','cache-control':'no-store','content-security-policy':CSP,'x-content-type-options':'nosniff'});fs.createReadStream(f).pipe(r)}).listen(+process.argv[3]||3200,'127.0.0.1')

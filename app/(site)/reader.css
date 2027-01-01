@@ -1,0 +1,596 @@
+/*
+  The pages that open over the console: a post, a shader, a missing address.
+  The console's own dark, at reading size, and scrolling like any page.
+*/
+
+/* On the root, so the page's own scrollbar matches. */
+html:has(.reader) {
+  color-scheme: dark;
+}
+html[data-reading='light']:has(.reader[data-themed]) {
+  color-scheme: light;
+}
+
+/* A page is up: it owns the scroll, and the console under it is out of the way. */
+body:has(.reader) {
+  height: auto;
+  overflow: auto;
+}
+body:has(.reader) .stage {
+  visibility: hidden;
+}
+
+/*
+  Opening a page grows the glass into it, and closing one shrinks it back.
+  React starts the transition (`Page`); this is the glass's half of the pair.
+*/
+body:not(:has(.reader)) [data-glass] {
+  view-transition-name: sheet;
+}
+::view-transition-group(sheet) {
+  animation-duration: 450ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+.reader {
+  --bg: #0b0b0a;
+  --ink: #edece8;
+  --soft: #c9c7c1;
+  --label: #96948e;
+  --rule: #222220;
+  --accent: #5fd35a;
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--soft);
+  color-scheme: dark;
+  font-family: var(--font-schibsted), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+[data-reading='light'] .reader[data-themed] {
+  --bg: #f3f2ee;
+  --ink: #1c1c1a;
+  --soft: #33332f;
+  --label: #66645d;
+  --rule: #d9d7cf;
+  --accent: #2f7a2c;
+  color-scheme: light;
+}
+.reader :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.reader button {
+  cursor: pointer;
+}
+.reader h1 {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-archivo), sans-serif;
+  font-size: clamp(44px, 7vw, 68px);
+  font-stretch: 72%;
+  font-weight: 800;
+  line-height: 0.95;
+  text-transform: uppercase;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.reader-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 64px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--bg);
+  font-size: 15px;
+}
+.reader-bar > div {
+  display: flex;
+  gap: 26px;
+}
+.reader-bar :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  color: var(--soft);
+  white-space: nowrap;
+}
+.reader-bar :is(a, button):hover {
+  color: var(--ink);
+}
+.reader-mini {
+  position: relative;
+  width: 58px;
+  height: 30px;
+  border-radius: 9px;
+  background: #2b2b29;
+  box-shadow: inset 0 1px #ffffff1c;
+}
+.reader-mini::before,
+.reader-mini::after {
+  content: '';
+  position: absolute;
+  top: 12px;
+  width: 6px;
+  height: 6px;
+  background: #6b6963;
+}
+.reader-mini::before {
+  left: 4px;
+  border-radius: 2px;
+}
+.reader-mini::after {
+  right: 4px;
+  border-radius: 50%;
+}
+.reader-mini > span {
+  position: absolute;
+  inset: 5px 14px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #050505;
+}
+.reader-mini > span > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.reader-mini i {
+  background: #5fd35a;
+  scale: 0 1;
+  transform-origin: left;
+}
+
+.missing {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 18vh 24px;
+  font-size: 19px;
+}
+.missing p {
+  margin: 20px 0 28px;
+}
+.missing a {
+  color: var(--accent);
+}
+
+/* A post. */
+.post {
+  max-width: 728px;
+  margin: 0 auto;
+  padding: 72px 24px 140px;
+  font-size: 19px;
+  line-height: 1.65;
+}
+.post-meta {
+  margin: 20px 0 40px;
+  color: var(--label);
+  font-size: 15px;
+}
+.post > p:not(.post-meta) {
+  margin: 0 0 1.3em;
+  text-wrap: pretty;
+}
+.post :is(h2, h3) {
+  margin: 2em 0 0.6em;
+  color: var(--ink);
+  font-size: 27px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.post h3 {
+  font-size: 21px;
+}
+.post a:not(.post-next) {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.post :is(ul, ol) {
+  margin: 0 0 1.3em;
+  padding-left: 1.4em;
+  list-style: disc;
+}
+.post ol {
+  list-style: decimal;
+}
+.post blockquote {
+  margin: 1.6em 0;
+  padding-left: 1.2em;
+  color: var(--ink);
+  font-style: italic;
+}
+.post code {
+  font-family: var(--font-jetbrains), monospace;
+  font-size: 0.86em;
+}
+.post pre {
+  margin: 0 0 1.5em;
+  padding: 20px 22px;
+  overflow-x: auto;
+  border-radius: 8px;
+  background: #161615;
+  color: #d4d2cc;
+  font-size: 17px;
+  line-height: 1.6;
+  tab-size: 4;
+}
+.post figure {
+  margin: 44px -120px;
+}
+.post figure img {
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+.post figcaption {
+  margin-top: 12px;
+  color: var(--label);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.sim {
+  position: relative;
+  display: grid;
+  aspect-ratio: 16/9;
+  overflow: hidden;
+  place-items: center;
+  border-radius: 8px;
+  background: #050807 center / cover;
+}
+.sim iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.sim button {
+  height: 48px;
+  padding: 0 24px;
+  border-radius: 24px;
+  background: #5fd35a;
+  color: #0d1a0c;
+  font-size: 16px;
+  font-weight: 600;
+}
+.sim-actions {
+  display: flex;
+  gap: 24px;
+  margin-top: 6px;
+  font-size: 15px;
+}
+.sim-actions button {
+  height: 44px;
+}
+.post-next {
+  display: block;
+  margin-top: 64px;
+  padding-top: 28px;
+  border-top: 1px solid var(--rule);
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.post-next small {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--label);
+  font-size: 15px;
+  font-weight: 400;
+}
+.post-next:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* A shader: code on the left, the thing itself and its parameters on the right. */
+.lab {
+  --side: max(300px, min(calc(100vh - 340px), 50vw));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--side);
+  gap: 48px;
+  padding: 0 32px 0 40px;
+}
+.lab-code {
+  min-width: 0;
+  padding: 36px 0 120px;
+}
+.lab-code h1 {
+  font-size: 60px;
+}
+.lab-summary {
+  max-width: 52ch;
+  margin: 14px 0 30px;
+  font-size: 17px;
+  line-height: 1.5;
+}
+.lab-view {
+  position: sticky;
+  top: 64px;
+  align-self: start;
+  max-height: calc(100vh - 64px);
+  margin: 0 -4px;
+  padding: 28px 4px 20px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.lab-frame {
+  position: relative;
+}
+.lab-frame > :is(canvas, video, img, div) {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  background: #050505;
+  object-fit: cover;
+  touch-action: auto;
+}
+/* Over the picture, and hidden until the scene is up. */
+.lab-frame > iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 8px;
+  pointer-events: none;
+}
+.lab-frame:has(.lab-loading) > iframe {
+  opacity: 0;
+}
+.lab-run {
+  position: absolute;
+  inset: auto auto 20px 50%;
+  height: 48px;
+  padding: 0 24px;
+  border-radius: 24px;
+  background: #5fd35a;
+  color: #0d1a0c;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  translate: -50% 0;
+}
+.lab-loading {
+  position: absolute;
+  inset: auto 20px 20px;
+  width: calc(100% - 40px);
+  height: 6px;
+  accent-color: var(--accent);
+}
+.lab-error {
+  position: absolute;
+  inset: auto 0 0;
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 0 0 8px 8px;
+  background: #2a0f0c;
+  color: #ffc9bd;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.lab-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 28px;
+  margin-top: 18px;
+}
+.lab-controls label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 14px;
+}
+.lab-controls output {
+  color: var(--accent);
+  font-family: var(--font-jetbrains), monospace;
+  font-size: 13px;
+}
+.lab-controls input {
+  grid-column: 1/-1;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.lab-controls input[type='range'] {
+  width: 100%;
+}
+.lab-controls input[type='color'] {
+  width: 64px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.lab-controls input[type='checkbox'] {
+  width: 24px;
+}
+.lab-strip {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.lab-strip a {
+  flex: none;
+  border-radius: 5px;
+  opacity: 0.55;
+}
+.lab-strip a > * {
+  width: 48px;
+  height: 48px;
+  border-radius: 5px;
+}
+.lab-strip a:is(:hover, [aria-current]) {
+  opacity: 1;
+}
+.lab-strip a[aria-current] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The editor: a see-through textarea lying exactly on the coloured copy of its text. */
+.editor {
+  display: flex;
+  padding: 4px 0;
+  overflow-x: auto;
+}
+.editor :is(pre, textarea) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-family: var(--font-jetbrains), monospace;
+  font-size: 14px;
+  font-variant-ligatures: none;
+  letter-spacing: 0;
+  line-height: 1.7;
+  tab-size: 4;
+  white-space: pre;
+}
+.editor-lines {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  flex: none;
+  width: 38px;
+  background: var(--bg);
+  color: #75736d;
+  user-select: none;
+}
+.editor-lines .bad {
+  color: #ff8a75;
+}
+.editor-text {
+  display: grid;
+  flex: 1;
+  min-width: max-content;
+}
+.editor-text > * {
+  grid-area: 1/1;
+}
+.editor-text pre {
+  padding-right: 24px;
+  color: #d4d2cc;
+}
+.reader .editor textarea {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  resize: none;
+  outline: 0;
+  background: none;
+  color: transparent;
+  caret-color: var(--accent);
+}
+.editor textarea::selection {
+  background: #5fd35a44;
+}
+.editor:focus-within {
+  box-shadow: -14px 0 0 -12px var(--accent);
+}
+.code-keyword {
+  color: #8fc7e8;
+}
+.code-number {
+  color: #e8b86a;
+}
+.code-comment {
+  color: #8b8982;
+}
+
+@media (max-width: 1000px) {
+  .post figure {
+    margin-inline: 0;
+  }
+}
+
+/* Upright or narrow: the shader sticks to the top and everything else goes under it. */
+@media (max-width: 760px), (orientation: portrait) and (max-width: 1100px) {
+  .lab {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+  }
+  .lab-view {
+    display: contents;
+  }
+  .lab-frame {
+    position: sticky;
+    top: 64px;
+    z-index: 4;
+    order: -3;
+    background: #050505;
+  }
+  .lab-frame > :is(canvas, video, img, div) {
+    width: min(100%, 38vh);
+    margin: auto;
+    border-radius: 0;
+  }
+  .lab-frame > iframe {
+    left: 50%;
+    width: min(100%, 38vh);
+    border-radius: 0;
+    translate: -50% 0;
+  }
+  .lab-error {
+    border-radius: 0;
+  }
+  .lab-controls {
+    order: -2;
+    gap: 12px 20px;
+    margin: 0;
+    padding: 16px 16px 6px;
+  }
+  .lab-strip {
+    order: -1;
+    margin: 0;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .lab-code {
+    padding: 26px 16px 110px;
+  }
+  .lab-code h1 {
+    font-size: 44px;
+  }
+}
+@media (max-width: 600px) {
+  .reader-bar {
+    padding: 0 16px;
+  }
+  .reader-bar > div {
+    gap: 18px;
+  }
+  .reader-wide {
+    display: none;
+  }
+  .post {
+    padding: 40px 20px 120px;
+    font-size: 18px;
+  }
+  .post :is(h2) {
+    font-size: 24px;
+  }
+  /* iOS zooms the page when anything smaller takes focus. */
+  .editor :is(pre, textarea) {
+    font-size: 16px;
+  }
+}

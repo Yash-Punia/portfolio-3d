@@ -2,6 +2,7 @@ import type {Metadata, Viewport} from 'next'
 import {Archivo, JetBrains_Mono, Schibsted_Grotesk} from 'next/font/google'
 
 import {siteUrl} from '@/app/site'
+import {siteTitle} from '@/components/console/content'
 import {client} from '@/sanity/lib/client'
 import {siteSettingsQuery} from '@/sanity/lib/queries'
 
@@ -48,6 +49,13 @@ export const viewport: Viewport = {
 }
 
 /**
+ * The reader's light or dark (`ThemeSwitch`), put on `<html>` before the first
+ * paint so a light reader never sees a dark flash. Here and not on the post: a
+ * script React adds during a client navigation never runs.
+ */
+const READING = `try{if(localStorage.getItem('reading')==='light')document.documentElement.dataset.reading='light'}catch{}`
+
+/**
  * SPEC §11.7. Everything an editor owns comes from `siteSettings`; the shape of
  * the card around it is code.
  *
@@ -64,9 +72,7 @@ export async function generateMetadata(): Promise<Metadata> {
   )
 
   const name = settings?.fullName
-  const role = settings?.title
-  const title =
-    settings?.seo?.metaTitle ?? (name && role ? `${name} — ${role}` : (name ?? undefined))
+  const title = siteTitle(settings)
   const description = settings?.seo?.metaDescription ?? settings?.aboutBody ?? undefined
   const ogImage = settings?.ogImage?.url
     ? [
@@ -133,9 +139,12 @@ export default function RootLayout({children}: LayoutProps<'/'>) {
   return (
     <html
       lang="en"
+      // `READING` adds an attribute before React arrives.
+      suppressHydrationWarning
       className={`${archivo.variable} ${schibsted.variable} ${jetbrains.variable} h-full antialiased`}
     >
       <head>
+        <script dangerouslySetInnerHTML={{__html: READING}} />
         <noscript>
           <style dangerouslySetInnerHTML={{__html: NOSCRIPT_CSS}} />
         </noscript>

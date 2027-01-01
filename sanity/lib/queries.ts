@@ -82,3 +82,37 @@ export const timelineQuery =
   result,
   relatedProjects[]->{_id, title, "slug": slug.current}
 }`)
+
+/** The Blog's list, newest first. The words are counted here so the list never carries a body. */
+export const postsQuery =
+  defineQuery(`*[_type == "post" && defined(slug.current)] | order(publishedAt desc){
+  _id,
+  title,
+  "slug": slug.current,
+  publishedAt,
+  summary,
+  cover{
+    ...,
+    "lqip": asset->metadata.lqip,
+    "width": asset->metadata.dimensions.width,
+    "height": asset->metadata.dimensions.height
+  },
+  "words": length(string::split(pt::text(body), " "))
+}`)
+
+export const postQuery = defineQuery(`*[_type == "post" && slug.current == $slug][0]{
+  _id,
+  title,
+  publishedAt,
+  summary,
+  cover,
+  "words": length(string::split(pt::text(body), " ")),
+  body[]{
+    ...,
+    _type == "image" => {
+      "lqip": asset->metadata.lqip,
+      "width": asset->metadata.dimensions.width,
+      "height": asset->metadata.dimensions.height
+    }
+  }
+}`)

@@ -10,12 +10,13 @@ import {
   type ConsoleContent,
   type Project,
 } from '@/components/console/content'
-import {SCREENS} from '@/components/console/device'
+import {screensOf} from '@/components/console/routes'
 import {useConsole} from '@/components/console/store'
 import {FONT} from '@/components/console/tokens'
 import {useT, usePalette} from '@/components/console/tune'
 import {Empty} from '@/components/screen/DeskScreen'
 import {KeyArt} from '@/components/screen/media'
+import {Blog, Lab} from '@/components/screen/library'
 import {
   BackToGames,
   Avatar,
@@ -37,7 +38,7 @@ import {
   WriteUp,
 } from '@/components/screen/parts'
 
-function TopBar({right}: {right?: ReactNode}) {
+function TopBar({content, right}: {content: ConsoleContent; right?: ReactNode}) {
   const t = useT()
   const C = usePalette()
   return (
@@ -60,7 +61,7 @@ function TopBar({right}: {right?: ReactNode}) {
         height={32}
         idle={C.inkStrong}
         idlePadding="0 10px"
-        screens={SCREENS}
+        screens={screensOf(content)}
       />
       {right}
     </div>
@@ -110,6 +111,7 @@ function Library({content, project}: {content: ConsoleContent; project: Project}
         }}
       />
       <TopBar
+        content={content}
         right={
           <div style={{fontFamily: FONT.mono, fontSize: 10.5, color: C.muted, paddingRight: 10}}>
             {counter(index, content.projects.length)}
@@ -303,7 +305,7 @@ function About({content}: {content: ConsoleContent}) {
 
   return (
     <>
-      <TopBar />
+      <TopBar content={content} />
       <Scroll style={{position: 'absolute', left: 0, right: 0, top: 46, bottom: 30}}>
         <div style={{padding: '10px 18px 24px', display: 'flex', flexDirection: 'column', gap: 14}}>
           <div style={{...row, gap: 12}}>
@@ -341,7 +343,7 @@ export function HandheldScreen({content}: {content: ConsoleContent}) {
   const isProjectOpen = useConsole((state) => state.isProjectOpen)
   const index = useConsole((state) => state.gameIndex)
   const project = content.projects[index]
-  const view = screen !== 'games' ? 'about' : isProjectOpen ? `page-${project?._id}` : 'games'
+  const view = screen !== 'games' ? screen : isProjectOpen ? `page-${project?._id}` : 'games'
 
   return (
     <Glass
@@ -352,11 +354,15 @@ export function HandheldScreen({content}: {content: ConsoleContent}) {
       width={t.hhGlassWidth}
     >
       <div className="scr-fade" key={view} style={{position: 'absolute', inset: 0}}>
-        {screen !== 'games' ? (
+        {screen === 'lab' ? (
+          <Lab compact={true} content={content} top={<TopBar content={content} />} />
+        ) : screen === 'blog' ? (
+          <Blog compact={true} content={content} top={<TopBar content={content} />} />
+        ) : screen === 'about' ? (
           <About content={content} />
         ) : !project ? (
           <>
-            <TopBar />
+            <TopBar content={content} />
             <Empty />
           </>
         ) : isProjectOpen ? (

@@ -16,7 +16,7 @@ import {
   type ProfileLink,
   type Project,
 } from '@/components/console/content'
-import {SCREEN_LABELS} from '@/components/console/device'
+import {SCREEN_LABELS} from '@/components/console/routes'
 import {useConsole, type Screen} from '@/components/console/store'
 import {FONT} from '@/components/console/tokens'
 import {useT, usePalette, type Palette} from '@/components/console/tune'
@@ -202,6 +202,7 @@ export function Tabs({
   const screen = useConsole((state) => state.screen)
   const isProjectOpen = useConsole((state) => state.isProjectOpen)
   const setScreen = useConsole((state) => state.setScreen)
+  const isOnTabs = useConsole((state) => state.isOnTabs)
 
   return (
     <div style={{...row, gap: 2, fontSize}}>
@@ -217,6 +218,8 @@ export function Tabs({
               padding: active ? activePadding : idlePadding,
               borderRadius: height / 2,
               ...row,
+              outline: `2px solid ${active && isOnTabs ? C.accent : 'transparent'}`,
+              outlineOffset: 2,
               ...(active
                 ? {background: `rgba(${C.inkRgb},.92)`, color: C.screen, fontWeight: 600}
                 : {color: idle}),
@@ -246,6 +249,13 @@ export function Hints({
   tail?: string
 }) {
   const C = usePalette()
+  const isOnTabs = useConsole((state) => state.isOnTabs)
+  const shown: Array<[string, string]> = isOnTabs
+    ? [
+        ['◀ ▶', 'Switch tab'],
+        ['▼', 'Enter'],
+      ]
+    : items
   return (
     <div
       style={{
@@ -265,12 +275,12 @@ export function Hints({
         zIndex: 3,
       }}
     >
-      {items.map(([key, label]) => (
+      {shown.map(([key, label]) => (
         <div key={key + label}>
           <span style={{color: C.soft}}>{key}</span> {label}
         </div>
       ))}
-      {tail ? <div style={{color: C.dim}}>{tail}</div> : null}
+      {tail && !isOnTabs ? <div style={{color: C.dim}}>{tail}</div> : null}
     </div>
   )
 }
@@ -313,6 +323,7 @@ export function Shelf({
   const C = usePalette()
   const index = useConsole((state) => state.gameIndex)
   const setGameIndex = useConsole((state) => state.setGameIndex)
+  const isOnTabs = useConsole((state) => state.isOnTabs)
   const reducedMotion = useReducedMotion()
   const box = useRef<HTMLDivElement>(null)
   /** Where a scroll this component started is headed; a swipe's scroll events are ignored until it lands. */
@@ -413,7 +424,8 @@ export function Shelf({
                 height,
                 borderRadius: 5,
                 overflow: 'hidden',
-                outline: `2px solid ${selected ? C.accent : 'transparent'}`,
+                // One ring at a time: while the D-pad is on the tabs, the ring is there.
+                outline: `2px solid ${selected && !isOnTabs ? C.accent : 'transparent'}`,
                 outlineOffset: size.outlineOffset,
                 transition: reducedMotion
                   ? undefined
@@ -759,7 +771,7 @@ export function Scroll({style, children}: {style?: CSSProperties; children: Reac
  * Keeps the highlighted row of a list in view as the D-pad walks it. By hand,
  * for the same reason the shelf is.
  */
-function useRowInView(index: number) {
+export function useRowInView(index: number) {
   useEffect(() => {
     const target = document.querySelector(`[data-row="${index}"]`)
     const box = target?.closest('[data-scroll]')

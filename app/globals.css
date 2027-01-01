@@ -159,6 +159,14 @@ canvas {
 }
 
 /*
+  drei mounts the glass in the page's top-left corner and moves it onto the
+  console a frame later, by writing a `matrix3d` on its parent. Hidden until then.
+*/
+:not([style*='matrix3d']) > .html-mount {
+  visibility: hidden;
+}
+
+/*
   Motion on the glass. Quiet by design: the boot is the one staged moment, and
   everything else answers the visitor — a new selection settles in, a screen
   fades up, a control brightens under the pointer. Every value is a custom
