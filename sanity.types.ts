@@ -75,6 +75,80 @@ export type SanityImageHotspot = {
   width?: number
 }
 
+export type Post = {
+  _id: string
+  _type: 'post'
+  _createdAt: string
+  _updatedAt: string
+  _rev: string
+  title?: string
+  slug?: Slug
+  publishedAt?: string
+  summary?: string
+  cover?: {
+    asset?: SanityImageAssetReference
+    media?: unknown
+    hotspot?: SanityImageHotspot
+    crop?: SanityImageCrop
+    _type: 'image'
+  }
+  body?: Array<
+    | {
+        children?: Array<{
+          marks?: Array<string>
+          text?: string
+          _type: 'span'
+          _key: string
+        }>
+        style?: 'normal' | 'h2' | 'h3' | 'blockquote'
+        listItem?: 'bullet' | 'number'
+        markDefs?: Array<{
+          href?: string
+          _type: 'link'
+          _key: string
+        }>
+        level?: number
+        _type: 'block'
+        _key: string
+      }
+    | {
+        asset?: SanityImageAssetReference
+        media?: unknown
+        hotspot?: SanityImageHotspot
+        crop?: SanityImageCrop
+        alt?: string
+        caption?: string
+        _type: 'image'
+        _key: string
+      }
+    | {
+        code?: string
+        _type: 'codeBlock'
+        _key: string
+      }
+    | {
+        title?: string
+        path?: string
+        poster?: {
+          asset?: SanityImageAssetReference
+          media?: unknown
+          hotspot?: SanityImageHotspot
+          crop?: SanityImageCrop
+          _type: 'image'
+        }
+        caption?: string
+        _type: 'simulation'
+        _key: string
+      }
+  >
+}
+
+export type Slug = {
+  _type: 'slug'
+  current?: string
+  source?: string
+}
+
 export type SanityFileAssetReference = {
   _ref: string
   _type: 'reference'
@@ -144,12 +218,6 @@ export type Project = {
   }>
   teamSize?: number
   featured?: boolean
-}
-
-export type Slug = {
-  _type: 'slug'
-  current?: string
-  source?: string
 }
 
 export type SocialLink = {
@@ -305,9 +373,10 @@ export type AllSanitySchemaTypes =
   | TimelineEntry
   | SanityImageCrop
   | SanityImageHotspot
+  | Post
+  | Slug
   | SanityFileAssetReference
   | Project
-  | Slug
   | SocialLink
   | SiteSettings
   | SanityImagePaletteSwatch
@@ -446,6 +515,98 @@ export type TimelineQueryResult = Array<{
   }> | null
 }>
 
+// Source: sanity/lib/queries.ts
+// Variable: postsQuery
+// Query: *[_type == "post" && defined(slug.current)] | order(publishedAt desc){  _id,  title,  "slug": slug.current,  publishedAt,  summary,  cover{    ...,    "lqip": asset->metadata.lqip,    "width": asset->metadata.dimensions.width,    "height": asset->metadata.dimensions.height  },  "words": length(string::split(pt::text(body), " "))}
+export type PostsQueryResult = Array<{
+  _id: string
+  title: string | null
+  slug: string | null
+  publishedAt: string | null
+  summary: string | null
+  cover: {
+    asset?: SanityImageAssetReference
+    media?: unknown
+    hotspot?: SanityImageHotspot
+    crop?: SanityImageCrop
+    _type: 'image'
+    lqip: string | null
+    width: number | null
+    height: number | null
+  } | null
+  words: number
+}>
+
+// Source: sanity/lib/queries.ts
+// Variable: postQuery
+// Query: *[_type == "post" && slug.current == $slug][0]{  _id,  title,  publishedAt,  summary,  cover,  "words": length(string::split(pt::text(body), " ")),  body[]{    ...,    _type == "image" => {      "lqip": asset->metadata.lqip,      "width": asset->metadata.dimensions.width,      "height": asset->metadata.dimensions.height    }  }}
+export type PostQueryResult = {
+  _id: string
+  title: string | null
+  publishedAt: string | null
+  summary: string | null
+  cover: {
+    asset?: SanityImageAssetReference
+    media?: unknown
+    hotspot?: SanityImageHotspot
+    crop?: SanityImageCrop
+    _type: 'image'
+  } | null
+  words: number
+  body: Array<
+    | {
+        children?: Array<{
+          marks?: Array<string>
+          text?: string
+          _type: 'span'
+          _key: string
+        }>
+        style?: 'blockquote' | 'h2' | 'h3' | 'normal'
+        listItem?: 'bullet' | 'number'
+        markDefs?: Array<{
+          href?: string
+          _type: 'link'
+          _key: string
+        }>
+        level?: number
+        _type: 'block'
+        _key: string
+      }
+    | {
+        code?: string
+        _type: 'codeBlock'
+        _key: string
+      }
+    | {
+        asset?: SanityImageAssetReference
+        media?: unknown
+        hotspot?: SanityImageHotspot
+        crop?: SanityImageCrop
+        alt?: string
+        caption?: string
+        _type: 'image'
+        _key: string
+        lqip: string | null
+        width: number | null
+        height: number | null
+      }
+    | {
+        title?: string
+        path?: string
+        poster?: {
+          asset?: SanityImageAssetReference
+          media?: unknown
+          hotspot?: SanityImageHotspot
+          crop?: SanityImageCrop
+          _type: 'image'
+        }
+        caption?: string
+        _type: 'simulation'
+        _key: string
+      }
+  > | null
+} | null
+
 // Query TypeMap
 import '@sanity/client'
 declare module '@sanity/client' {
@@ -454,5 +615,7 @@ declare module '@sanity/client' {
     '*[_type == "socialLink"] | order(buttonSlot asc){\n  _id,\n  platform,\n  url,\n  buttonSlot,\n  label\n}': SocialLinksQueryResult
     '*[_type == "project"] | order(order asc){\n  _id,\n  title,\n  "slug": slug.current,\n  order,\n  blurb,\n  description,\n  role,\n  year,\n  engine,\n  tech,\n  platforms,\n  // The cover carries its own placeholder and its own aspect: lqip is the tiny\n  // data URI Sanity generates for every asset, painted under the image while it\n  // loads, and the dimensions are the intrinsic size the element declares\n  // (SPEC \xA712).\n  cover{\n    ...,\n    "lqip": asset->metadata.lqip,\n    "width": asset->metadata.dimensions.width,\n    "height": asset->metadata.dimensions.height\n  },\n  // The URL and the type: a GIF is drawn with <img>, a video with <video>.\n  "preview": preview.asset->{url, mimeType},\n  gallery,\n  videoUrl,\n  links[]{label, url},\n  teamSize,\n  featured\n}': ProjectsQueryResult
     '*[_type == "timelineEntry"] | order(select(kind == "work" => 0, 1) asc, startDate desc){\n  _id,\n  kind,\n  organisation,\n  role,\n  startDate,\n  endDate,\n  isCurrent,\n  location,\n  summary,\n  highlights,\n  result,\n  relatedProjects[]->{_id, title, "slug": slug.current}\n}': TimelineQueryResult
+    '*[_type == "post" && defined(slug.current)] | order(publishedAt desc){\n  _id,\n  title,\n  "slug": slug.current,\n  publishedAt,\n  summary,\n  cover{\n    ...,\n    "lqip": asset->metadata.lqip,\n    "width": asset->metadata.dimensions.width,\n    "height": asset->metadata.dimensions.height\n  },\n  "words": length(string::split(pt::text(body), " "))\n}': PostsQueryResult
+    '*[_type == "post" && slug.current == $slug][0]{\n  _id,\n  title,\n  publishedAt,\n  summary,\n  cover,\n  "words": length(string::split(pt::text(body), " ")),\n  body[]{\n    ...,\n    _type == "image" => {\n      "lqip": asset->metadata.lqip,\n      "width": asset->metadata.dimensions.width,\n      "height": asset->metadata.dimensions.height\n    }\n  }\n}': PostQueryResult
   }
 }

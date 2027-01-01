@@ -39,6 +39,13 @@ const csp = [
   "object-src 'none'",
 ].join('; ')
 
+/**
+ * A post's simulations (`public/simulations/`) and the Lab's Godot engine
+ * (`public/godot/`) are WebAssembly in frames of their own, and only they may
+ * compile it. Every other page keeps the policy above.
+ */
+const simulationCsp = csp.replace("'unsafe-inline'", "'unsafe-inline' 'wasm-unsafe-eval'")
+
 const nextConfig: NextConfig = {
   // `@sanity/workbench` (a transitive dependency of `sanity`) points its
   // `development` export condition at raw TypeScript source, which Turbopack
@@ -60,6 +67,24 @@ const nextConfig: NextConfig = {
             value: 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
           },
         ],
+      },
+      // Last, because the last match wins.
+      {
+        source: '/simulations/:path*',
+        headers: [{key: 'Content-Security-Policy', value: simulationCsp}],
+      },
+      {
+        source: '/godot/:path*',
+        headers: [
+          {key: 'Content-Security-Policy', value: simulationCsp},
+          // Its frame is sandboxed, which makes it another origin to its own files.
+          {key: 'Access-Control-Allow-Origin', value: '*'},
+        ],
+      },
+      // 32 MB, in a folder named by version: fetched once.
+      {
+        source: '/godot/:version/index.wasm',
+        headers: [{key: 'Cache-Control', value: 'public, max-age=31536000, immutable'}],
       },
     ]
   },

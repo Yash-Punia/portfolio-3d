@@ -28,7 +28,13 @@ export const apiVersion = required(
 )
 
 /** Cache tags used by `revalidateTag` in the Sanity webhook route (SPEC §3). */
-export const CACHE_TAGS = ['siteSettings', 'socialLink', 'project', 'timelineEntry'] as const
+export const CACHE_TAGS = [
+  'siteSettings',
+  'socialLink',
+  'project',
+  'timelineEntry',
+  'post',
+] as const
 
 export type CacheTag = (typeof CACHE_TAGS)[number]
 

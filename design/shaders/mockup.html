@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shader library mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400..700&display=swap">
+<style>
+/* Throwaway mockup. Sample shaders, not site code. Colours are the console's own (tune.ts). */
+:root{--bg:#0b0b0a;--ink:#edece8;--soft:#c9c7c1;--label:#8f8d87;--hint:#7a7873;--rule:#222220;--accent:#5fd35a;
+--ui:'Schibsted Grotesk',system-ui,sans-serif;--mono:'JetBrains Mono',Consolas,monospace;--display:Archivo,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--ui)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+h1,h2,p{margin:0}canvas{display:block}
+[hidden]{display:none!important}
+.caps{font-family:var(--display);font-stretch:72%;font-weight:800;text-transform:uppercase}
+
+/* mock controls: not part of the design */
+#mock{position:fixed;z-index:50;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:4px;padding:4px;border-radius:10px;background:#f4f2ec;color:#222;font-size:13px;box-shadow:0 6px 24px #0008;white-space:nowrap}
+#mock button{padding:7px 12px;border-radius:7px}
+#mock button[aria-pressed=true]{background:#222;color:#fff}
+#mock span{padding:7px 10px;color:#6b675e}
+#phone{position:fixed;inset:0;z-index:40;background:#1b1b1a;display:grid;place-items:center;padding-bottom:50px}
+#phone iframe{width:390px;height:min(844px,calc(100vh - 80px));border:0;border-radius:28px;box-shadow:0 0 0 8px #000,0 0 0 9px #444}
+
+/* the console */
+#stage{position:fixed;inset:0;overflow:hidden;background:radial-gradient(circle at 50% 40%,#1a1a18,#0d0d0c)}
+#body{position:absolute;left:50%;top:50%;width:1240px;height:640px;margin:-320px 0 0 -620px;border-radius:160px;background:linear-gradient(#262625,#181817);box-shadow:inset 0 2px 1px #ffffff14,inset 0 -3px 4px #0009,0 30px 80px #000a}
+#glass{position:absolute;left:204px;top:45px;width:832px;height:550px;border-radius:10px;overflow:hidden;background:var(--bg);box-shadow:0 0 0 10px #050505;view-transition-name:sheet}
+.dpad{position:absolute;left:25px;top:199px;width:144px;height:144px}
+.dpad:before,.dpad:after{content:'';position:absolute;background:#2d2d2b;border-radius:7px;box-shadow:0 2px 2px #0008}
+.dpad:before{left:48px;width:48px;height:144px}.dpad:after{top:48px;height:48px;width:144px}
+.dpad button{position:absolute;z-index:1;width:48px;height:48px;text-align:center;color:var(--hint);font-size:11px}
+.cap{position:absolute;width:60px;height:60px;border-radius:50%;background:#2d2d2b;box-shadow:0 2px 3px #0009;font-family:var(--mono);color:var(--soft);text-align:center}
+.cap:active,.dpad button:active{background:#2f7a2c;color:#e6f2e4}
+.a{left:1145px;top:208px}.b{left:1081px;top:260px}
+.cap small{position:absolute;left:0;right:0;top:70px;font:12px var(--ui);color:var(--label)}
+.top{height:46px;display:flex;align-items:center;gap:2px;padding:0 22px;font-size:13.5px;color:var(--soft)}
+.top span{padding:0 13px;height:30px;line-height:30px;border-radius:15px}
+.top .on{background:var(--ink);color:var(--bg);font-weight:600}
+.top i{margin-left:auto;font:11px var(--mono);color:#a3a19b}
+.kinds{position:absolute;left:28px;top:58px;display:flex;gap:18px;font-size:13px;color:var(--hint)}
+.kinds b{color:var(--ink);font-weight:600}
+#grid{position:absolute;left:28px;top:92px;display:grid;grid-template-columns:repeat(3,142px);gap:16px 18px}
+.tile{color:var(--soft);font-size:12.5px;opacity:.75}
+.tile canvas{width:142px;height:142px;border-radius:5px;margin-bottom:7px}
+.tile[aria-current=true]{opacity:1;color:var(--ink)}
+.tile[aria-current=true] canvas{outline:2px solid var(--accent);outline-offset:3px}
+#pick{position:absolute;right:28px;top:92px;width:276px}
+#pick canvas{width:276px;height:276px;border-radius:5px}
+#pick h2{font-size:32px;line-height:.95;margin:16px 0 7px}
+#pick p{font-size:13px;line-height:1.45;color:var(--soft)}
+.hints{position:absolute;left:0;right:0;bottom:0;height:32px;display:flex;gap:22px;justify-content:center;align-items:center;font-size:11.5px;color:var(--hint);background:#080807;border-top:1px solid #1c1c1b}
+.hints b{color:var(--soft);font-weight:400}
+
+/* the shader page */
+#page.in{view-transition-name:sheet}
+.bar{position:sticky;top:0;z-index:5;height:64px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 24px;background:var(--bg);border-bottom:1px solid var(--rule)}
+.bar button{height:44px;display:flex;align-items:center;gap:12px;font-size:15px;color:var(--soft)}
+.bar button:hover{color:var(--ink)}
+.bar div{display:flex;gap:26px}
+.mini{position:relative;width:58px;height:30px;border-radius:9px;background:#2b2b29;box-shadow:inset 0 1px #ffffff1c}
+.mini:before,.mini:after{content:'';position:absolute;top:12px;width:6px;height:6px;background:#6b6963}
+.mini:before{left:4px;border-radius:2px}.mini:after{right:4px;border-radius:50%}
+.mini canvas{position:absolute;left:14px;top:5px;width:30px;height:20px;object-fit:cover;border-radius:2px}
+.split{--side:max(300px,min(calc(100vh - 340px),50vw));display:grid;grid-template-columns:minmax(0,1fr) var(--side);gap:48px;padding:0 32px 0 40px}
+.code{padding:36px 0 120px;min-width:0}
+.code h1{font-size:60px;line-height:.92}
+.code>p{margin:14px 0 30px;font-size:17px;line-height:1.5;color:var(--soft);max-width:52ch}
+.view{position:sticky;top:64px;align-self:start;max-height:calc(100vh - 64px);overflow-y:auto;scrollbar-width:none;padding:28px 3px 20px;margin:0 -3px}
+#frame{position:relative}
+#err{position:absolute;left:0;right:0;bottom:0;padding:14px 16px;border-radius:0 0 8px 8px;background:#2a0f0c;color:#ffc9bd;font-size:14px;line-height:1.45}
+#live{width:var(--side);height:var(--side);border-radius:8px}
+#strip{display:flex;gap:10px;margin-top:20px;padding:4px}
+#strip button{border-radius:5px;opacity:.55}
+#strip canvas{width:48px;height:48px;border-radius:5px}
+#strip button:hover{opacity:1}
+#strip [aria-current=true]{opacity:1;outline:2px solid var(--accent);outline-offset:2px}
+
+/* one control per uniform, read out of the code */
+#knobs{display:grid;grid-template-columns:1fr 1fr;gap:14px 28px;margin-top:18px}
+#knobs label{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 12px;font-size:14px;color:var(--soft)}
+#knobs output{font:13px var(--mono);color:var(--accent)}
+#knobs input{grid-column:1/-1;margin:0;height:24px;width:100%;accent-color:var(--accent)}
+#knobs input[type=color]{width:64px;padding:0;border:0;background:none;cursor:pointer}
+
+/* the editor: a see-through textarea lying on the coloured copy of its own text */
+#src{display:flex;overflow-x:auto;padding:4px 0;background:var(--bg)}
+#src pre,#src textarea{margin:0;padding:0;border:0;font:14px/1.7 var(--mono);tab-size:4;white-space:pre;letter-spacing:0;font-variant-ligatures:none}
+#nums{flex:none;position:sticky;left:0;z-index:2;width:38px;background:var(--bg);color:#6b6963;user-select:none}
+#nums b{color:#ff8a75;font-weight:400}
+#ed{flex:1;display:grid;min-width:max-content}
+#ed>*{grid-area:1/1}
+#hl{color:#d4d2cc;padding-right:24px!important}
+#code{width:100%;height:100%;resize:none;overflow:hidden;background:none;color:transparent;caret-color:var(--accent);outline:0}
+#code::selection{background:#5fd35a44}
+#src:focus-within{box-shadow:-14px 0 0 -12px var(--accent)}
+.k{color:#8fc7e8}.n{color:#e8b86a}.c{color:#85837c}
+
+@media(orientation:portrait) and (max-width:900px){
+ .split{--side:min(100%,46vh);display:flex;flex-direction:column;gap:0;padding:0}
+ .view{display:contents}
+ #frame{order:-3;position:sticky;top:64px;z-index:4;background:#050505}
+ #knobs{order:-2;margin:0;padding:16px 16px 6px;gap:12px 20px}
+ #live{margin:auto;border-radius:0;width:min(100%,38vh);height:auto;aspect-ratio:1}
+ #err{border-radius:0}.wide{display:none}
+ #strip{order:-1;margin:0;padding:12px 16px;overflow-x:auto;border-bottom:1px solid var(--rule)}
+ #strip canvas{width:44px;height:44px}
+ .code{padding:26px 16px 110px}.code h1{font-size:44px}.code>p{font-size:16px;margin-bottom:22px}
+ /* 16px: anything smaller and iOS zooms the page when the editor takes focus */
+ #src pre,#src textarea{font-size:16px}.bar{padding:0 16px}.bar div{gap:18px}
+}
+@media(orientation:portrait) and (max-width:700px){
+ #body{width:390px;height:844px;margin:-422px 0 0 -195px;border-radius:40px;background:linear-gradient(#454545,#484847)}
+ #glass{left:23px;top:46px;width:344px;height:600px;border-radius:14px;box-shadow:0 0 0 8px #050505}
+ .dpad{left:21px;top:670px}.a{left:304px;top:686px}.b{left:229px;top:722px}
+ .top{padding:0 6px;font-size:13px}.top span{padding:0 9px}.top i{display:none}
+ #pick{left:0;right:0;top:46px;width:auto}#pick canvas{width:344px;height:190px;object-fit:cover;border-radius:0}
+ #pick h2{font-size:28px;margin:12px 16px 4px}#pick p{margin:0 16px;font-size:12.5px}
+ .kinds{display:none}
+ #grid{left:16px;top:330px;grid-template-columns:repeat(3,96px);gap:10px 12px}
+ .tile{font-size:11px}.tile canvas{width:96px;height:80px;object-fit:cover;margin-bottom:5px}
+ .hints{height:30px;font-size:11px;gap:16px}
+}
+::view-transition-group(sheet){animation-duration:.5s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+@media(prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
+</style>
+</head>
+<body>
+<main id="stage"><div id="body">
+ <div class="dpad"><button style="left:48px;top:0" data-m="-3" aria-label="Up">▲</button><button style="left:48px;top:96px" data-m="3" aria-label="Down">▼</button><button style="left:0;top:48px" data-m="-1" aria-label="Left">◀</button><button style="left:96px;top:48px" data-m="1" aria-label="Right">▶</button></div>
+ <div id="glass">
+  <div class="top"><span>Games</span><span class="on">Lab</span><span>Blog</span><span>About</span><i id="count"></i></div>
+  <div class="kinds"><b>Shaders</b><span>Simulations</span></div>
+  <div id="grid"></div>
+  <div id="pick"><canvas id="big"></canvas><h2 class="caps" id="ptitle"></h2><p id="pdesc"></p></div>
+  <div class="hints"><span><b>D-pad</b> Browse</span><span><b>A</b> Open</span><span><b>B</b> Back</span></div>
+ </div>
+ <button class="cap a" id="A">A<small>Open</small></button><button class="cap b">B<small>Back</small></button>
+</div></main>
+
+<div id="page" hidden>
+ <header class="bar">
+  <button id="back"><span class="mini" aria-hidden="true"><canvas id="minic"></canvas></span><span>Back<span class="wide"> to console</span></span></button>
+  <div><button id="pause">Pause</button><button id="reset">Reset</button><button id="copy">Copy code</button></div>
+ </header>
+ <div class="split">
+  <section class="code"><h1 class="caps" id="title"></h1><p id="desc"></p><div id="src"><pre id="nums" aria-hidden="true"></pre><div id="ed"><pre id="hl" aria-hidden="true"></pre><textarea id="code" aria-label="Shader code. Tab indents, Escape leaves the editor." spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea></div></div></section>
+  <section class="view"><div id="frame"><canvas id="live"></canvas><p id="err" role="status" hidden></p></div><div id="knobs"></div><div id="strip"></div></section>
+ </div>
+</div>
+
+<div id="phone" hidden></div>
+<nav id="mock" aria-label="Mockup controls"><span id="url"></span><button data-v="desk" aria-pressed="true">Desktop</button><button data-v="phone" aria-pressed="false">Phone</button></nav>
+
+<script>
+const SOURCE='<!doctype html>'+document.documentElement.outerHTML // before anything renders: the phone preview's copy
+const $=id=>document.getElementById(id)
+
+const NOISE=`float hash(vec2 p) {
+	vec3 q = fract(p.xyx * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
+
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = smoothstep(0.0, 1.0, fract(p));
+	return mix(
+		mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+		mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+		f.y);
+}
+`
+/* Real Godot canvas_item code. The page runs this same text, see toGLSL. */
+const shaders=[
+{id:'energy-shield',t:'Energy shield',s:'A hex grid wrapped on a fake sphere, brightest at the rim.',code:`shader_type canvas_item;
+
+uniform float cells : hint_range(3.0, 16.0) = 8.0;
+uniform float rim : hint_range(0.5, 6.0) = 2.2;
+uniform float pulse : hint_range(0.0, 4.0) = 1.4;
+uniform vec3 tint : source_color = vec3(0.25, 0.75, 1.0);
+
+// Distance to the edge of the nearest hexagon.
+float hex(vec2 p) {
+	vec2 s = vec2(1.0, 1.732);
+	vec2 a = mod(p, s) - s * 0.5;
+	vec2 b = mod(p - s * 0.5, s) - s * 0.5;
+	vec2 g = abs(dot(a, a) < dot(b, b) ? a : b);
+	return max(dot(g, vec2(0.5, 0.866)), g.x);
+}
+
+void fragment() {
+	vec2 p = (UV - 0.5) * 2.4;
+	float r = length(p);
+	float z = sqrt(max(0.0, 1.0 - r * r));
+	float inside = smoothstep(1.0, 0.985, r);
+
+	float fresnel = pow(1.0 - z, rim);
+	float grid = smoothstep(0.4, 0.5, hex(p / (0.5 + z) * cells * 0.5));
+	float wave = 0.5 + 0.5 * sin(r * 9.0 - TIME * pulse * 2.0);
+
+	float glow = fresnel * 1.1 + grid * (0.15 + 0.6 * wave);
+	COLOR = vec4(vec3(0.02, 0.03, 0.05) + tint * glow * inside, 1.0);
+}`},
+{id:'toon-water',t:'Toon water',s:'Moving cells, cut hard into foam. No textures.',code:`shader_type canvas_item;
+
+uniform float scale : hint_range(2.0, 14.0) = 6.0;
+uniform float speed : hint_range(0.0, 3.0) = 0.9;
+uniform float foam : hint_range(0.3, 1.0) = 0.66;
+uniform vec3 water : source_color = vec3(0.08, 0.5, 0.72);
+
+vec2 hash2(vec2 p) {
+	vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.xx + q.yz) * q.zy);
+}
+
+// Distance to the nearest of nine drifting points.
+float cells(vec2 p) {
+	float d = 1.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 o = vec2(float(x), float(y));
+			vec2 h = hash2(floor(p) + o);
+			h = 0.5 + 0.5 * sin(TIME * speed + TAU * h);
+			d = min(d, length(o + h - fract(p)));
+		}
+	}
+	return d;
+}
+
+void fragment() {
+	vec2 p = UV * scale;
+	p.x += sin(p.y * 0.8 + TIME * speed) * 0.2;
+	float d = cells(p);
+	float shade = cells(p + vec2(0.12, 0.2));
+
+	vec3 col = mix(water * 0.72, water, smoothstep(0.35, 0.4, shade));
+	col = mix(col, vec3(0.93, 0.99, 1.0), smoothstep(foam, foam + 0.03, d));
+	COLOR = vec4(col, 1.0);
+}`},
+{id:'dissolve',t:'Dissolve',s:'Noise eats the sprite, and the edge burns as it goes.',code:`shader_type canvas_item;
+
+uniform float amount : hint_range(0.0, 1.0) = 0.46;
+uniform float edge : hint_range(0.0, 0.2) = 0.07;
+uniform float scale : hint_range(2.0, 24.0) = 9.0;
+uniform vec3 burn : source_color = vec3(1.0, 0.42, 0.08);
+
+${NOISE}
+void fragment() {
+	vec2 p = abs(UV - 0.5);
+	float gem = p.x * 0.9 + p.y * 0.62;
+	float body = step(gem, 0.27);
+	vec3 col = mix(vec3(0.3, 0.2, 0.62), vec3(0.72, 0.55, 0.95), step(UV.x, 0.5));
+	col *= 0.7 + 0.5 * step(gem, 0.17);
+
+	float n = noise(UV * scale) * 0.7 + noise(UV * scale * 2.3) * 0.3;
+	float gone = amount + 0.05 * sin(TIME);
+	float alive = step(gone, n);
+	float fire = alive * smoothstep(gone + edge, gone, n);
+
+	col = mix(col, burn * 1.6, fire);
+	COLOR = vec4(mix(vec3(0.05, 0.045, 0.06), col, body * alive), 1.0);
+}`},
+{id:'hologram',t:'Hologram',s:'Scanlines, flicker, and rows that slip sideways.',code:`shader_type canvas_item;
+
+uniform float lines : hint_range(20.0, 160.0) = 70.0;
+uniform float glitch : hint_range(0.0, 0.3) = 0.08;
+uniform float speed : hint_range(0.0, 5.0) = 1.5;
+uniform vec3 tint : source_color = vec3(0.3, 1.0, 0.75);
+
+float hash(float n) {
+	return fract(sin(n * 91.345) * 47453.5453);
+}
+
+// A pawn: head, neck, body and base.
+float pawn(vec2 p) {
+	float d = length(p - vec2(0.0, -0.22)) - 0.12;
+	d = min(d, max(abs(p.x) - 0.13, abs(p.y + 0.08) - 0.022));
+	d = min(d, max(abs(p.x) - 0.06 - max(p.y, 0.0) * 0.35, abs(p.y - 0.09) - 0.17));
+	return min(d, max(abs(p.x) - 0.2, abs(p.y - 0.29) - 0.04));
+}
+
+void fragment() {
+	vec2 p = UV - 0.5;
+	float row = floor(UV.y * 24.0);
+	float tick = floor(TIME * speed * 5.0);
+	p.x += (hash(row + tick) - 0.5) * glitch * step(0.75, hash(row * 3.1 + tick));
+
+	float d = pawn(p);
+	float scan = 0.55 + 0.45 * sin(UV.y * lines * TAU - TIME * speed * 6.0);
+	float light = smoothstep(0.004, 0.0, d) * scan * 0.6;
+	light += smoothstep(0.012, 0.0, abs(d)) + exp(-max(d, 0.0) * 14.0) * 0.22;
+	COLOR = vec4(tint * light + vec3(0.01, 0.025, 0.03), 1.0);
+}`},
+{id:'lava',t:'Lava',s:'Noise bent by more noise, then pushed through a heat ramp.',code:`shader_type canvas_item;
+
+uniform float scale : hint_range(1.0, 10.0) = 4.0;
+uniform float warp : hint_range(0.0, 4.0) = 1.8;
+uniform float speed : hint_range(0.0, 2.0) = 0.35;
+uniform vec3 hot : source_color = vec3(1.0, 0.36, 0.05);
+
+${NOISE}
+float layers(vec2 p) {
+	float sum = 0.0;
+	float size = 0.5;
+	for (int i = 0; i < 4; i++) {
+		sum += noise(p) * size;
+		p = p * 2.03 + 17.0;
+		size *= 0.5;
+	}
+	return sum;
+}
+
+void fragment() {
+	vec2 p = UV * scale;
+	float t = TIME * speed;
+	vec2 bend = vec2(layers(p + t), layers(p + 5.2 - t));
+	float n = layers(p + bend * warp);
+
+	float crack = smoothstep(0.52, 0.3, n);
+	vec3 col = mix(vec3(0.07, 0.04, 0.05), hot, crack);
+	col += vec3(1.0, 0.8, 0.35) * pow(crack, 4.0) * 0.8;
+	COLOR = vec4(col, 1.0);
+}`},
+{id:'crt',t:'CRT screen',s:'Curved glass, split colours, visible scanlines.',code:`shader_type canvas_item;
+
+uniform float curve : hint_range(0.0, 0.6) = 0.22;
+uniform float split : hint_range(0.0, 0.03) = 0.008;
+uniform float lines : hint_range(40.0, 240.0) = 110.0;
+uniform vec3 sun : source_color = vec3(1.0, 0.45, 0.4);
+
+// Something to look at. In a game this is the screen texture.
+vec3 picture(vec2 uv) {
+	vec3 col = mix(vec3(0.12, 0.06, 0.28), vec3(0.75, 0.2, 0.42), uv.y * 1.4);
+	float d = length(uv - vec2(0.5, 0.45));
+	float bars = step(0.35, fract(uv.y * 16.0 - TIME * 0.4)) + step(uv.y, 0.42);
+	col = mix(col, mix(vec3(1.0, 0.85, 0.4), sun, uv.y * 1.5), step(d, 0.24) * min(bars, 1.0));
+	if (uv.y > 0.66) {
+		float z = 0.12 / (uv.y - 0.62);
+		vec2 g = abs(fract(vec2((uv.x - 0.5) * z * 5.0, z * 2.0 + TIME * 0.6)) - 0.5);
+		col = mix(vec3(0.05, 0.02, 0.13), vec3(0.3, 0.85, 1.0), smoothstep(0.43, 0.5, max(g.x, g.y)));
+	}
+	return col;
+}
+
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	p *= 1.0 + curve * dot(p.yx, p.yx) * 0.5;
+	vec2 uv = p * 0.5 + 0.5;
+
+	vec3 col;
+	col.r = picture(uv + vec2(split, 0.0)).r;
+	col.g = picture(uv).g;
+	col.b = picture(uv - vec2(split, 0.0)).b;
+	col *= 0.78 + 0.22 * sin(uv.y * lines * TAU);
+	col *= step(max(abs(p.x), abs(p.y)), 1.0) * (1.15 - 0.4 * dot(p, p) * 0.5);
+	COLOR = vec4(col, 1.0);
+}`}]
+
+/* One GL context draws every shader, then copies into the canvas that shows it. */
+const glc=document.createElement('canvas'),gl=glc.getContext('webgl2',{preserveDrawingBuffer:true})
+const UNI=/^\s*uniform\s+(\w+)\s+(\w+)\s*(?::\s*([^=;]+?))?\s*(?:=\s*([^;]+))?;/
+const nums=s=>((s||'').match(/-?[\d.]+/g)||[]).map(Number)
+function uniforms(code){return code.split('\n').map(l=>l.match(UNI)).filter(Boolean).map(([,type,name,hint,def])=>{
+ if(type==='float'){const v=nums(def)[0]||0,r=/hint_range/.test(hint)?nums(hint.slice(hint.indexOf('('))):[Math.min(0,v*2),Math.max(1,v*2)];return{type,name,val:v,min:r[0],max:r[1]}}
+ if(type==='vec3'&&/source_color/.test(hint)){const v=nums((def||'').replace(/^\s*vec3/,''));return{type,name,val:v.length===3?v:Array(3).fill(v[0]||0)}}
+}).filter(Boolean)}
+const HEAD=`#version 300 es
+precision highp float;precision highp int;
+uniform float TIME;uniform vec2 _res;out vec4 COLOR;
+#define TAU 6.28318530718
+#define PI 3.14159265359
+#define UV vec2(gl_FragCoord.x/_res.x,1.0-gl_FragCoord.y/_res.y)
+`
+/* A uniform with a control stays a uniform. Any other becomes a constant holding its default. */
+const toGLSL=code=>HEAD+code.replace(/^\s*shader_type[^;]*;/m,'').split('\n').map(l=>{const m=l.match(UNI);if(!m)return l
+ return uniforms(l).length||!m[4]?`uniform ${m[1]} ${m[2]};`:`const ${m[1]} ${m[2]} = ${m[4]};`}).join('\n').replace(/void\s+fragment\s*\(\s*\)/,'void main()')
+function shader(type,src){const x=gl.createShader(type);gl.shaderSource(x,src);gl.compileShader(x);return x}
+if(gl){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0)}
+/* Swaps the program in only if it builds, so a half-typed line never blanks the shader. Returns the error, or null. */
+function build(s){if(!gl)return null
+ const v=shader(gl.VERTEX_SHADER,'#version 300 es\nlayout(location=0) in vec2 a;void main(){gl_Position=vec4(a,0,1);}'),f=shader(gl.FRAGMENT_SHADER,toGLSL(s.code)),p=gl.createProgram()
+ gl.attachShader(p,v);gl.attachShader(p,f);gl.linkProgram(p)
+ const ok=gl.getProgramParameter(p,gl.LINK_STATUS),log=ok?'':gl.getShaderInfoLog(f)||gl.getProgramInfoLog(p)||'Could not build'
+ gl.deleteShader(v);gl.deleteShader(f)
+ if(!ok){gl.deleteProgram(p);const m=log.match(/ERROR: \d+:(\d+): (.*)/);return{line:m?m[1]-HEAD.split('\n').length+1:0,text:m?m[2]:log.split('\n')[0]}}
+ if(s.p)gl.deleteProgram(s.p);s.p=p;s.u=uniforms(s.code);return null}
+for(const s of shaders){s.orig=s.code;s.u=uniforms(s.code);const e=build(s);if(e)console.error(s.id,e)}
+function paint(c,s,t){const px=Math.min(1000,Math.round((c.offsetWidth||60)*(devicePixelRatio||1)));if(!gl)return
+ if(glc.width!==px)glc.width=glc.height=px
+ if(c.width!==px||c.height!==px)c.width=c.height=px
+ gl.viewport(0,0,px,px);gl.useProgram(s.p);const at=n=>gl.getUniformLocation(s.p,n)
+ gl.uniform1f(at('TIME'),t);gl.uniform2f(at('_res'),px,px)
+ for(const u of s.u)u.type==='float'?gl.uniform1f(at(u.name),u.val):gl.uniform3fv(at(u.name),u.val)
+ gl.drawArrays(gl.TRIANGLES,0,3);c.getContext('2d').drawImage(glc,0,0)}
+
+let at=0,opened=false,paused=matchMedia('(prefers-reduced-motion:reduce)').matches,time=3,last=0
+const embedded=window.name==='embed'
+/* Only the chosen shader ever moves. The rest are single frames. */
+function frame(now){if(!paused)time+=Math.min(.05,(now-last)/1000||0);last=now;draw();requestAnimationFrame(frame)}
+function draw(){paint(opened?$('live'):$('big'),shaders[at],time)}
+function stills(root){root.querySelectorAll('canvas').forEach((c,i)=>paint(c,shaders[i],3))}
+function fill(root,cls,label,go){shaders.forEach((s,i)=>{const b=document.createElement('button');b.className=cls;b.setAttribute('aria-label',s.t)
+ b.append(document.createElement('canvas'));if(label)b.append(s.t);b.onclick=()=>go(i);root.append(b)})}
+fill($('grid'),'tile',true,i=>i===at?open():select(i))
+fill($('strip'),'',false,i=>{select(i);show()})
+function select(i){if(i<0||i>=shaders.length)return;at=i
+ document.querySelectorAll('#grid button').forEach((e,j)=>e.setAttribute('aria-current',j===at))
+ document.querySelectorAll('#strip button').forEach((e,j)=>e.setAttribute('aria-current',j===at))
+ $('count').textContent=`0${at+1} / 0${shaders.length}`;$('ptitle').textContent=shaders[at].t;$('pdesc').textContent=shaders[at].s;address();draw()}
+function address(){$('url').textContent=opened?`yashpunia.xyz/shaders/${shaders[at].id}`:'Mockup, sample shaders'}
+
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;')
+const paintCode=l=>esc(l).replace(/(\/\/.*$)|\b(shader_type|uniform|void|float|int|vec[234]|return|for|if)\b|\b(\d+\.?\d*)\b/g,(m,c,k)=>`<span class="${c?'c':k?'k':'n'}">${m}</span>`)
+const text=u=>u.type==='float'?(Math.abs(u.val)<.1&&u.val?u.val.toFixed(3):u.val.toFixed(2)):`vec3(${u.val.map(x=>x.toFixed(2)).join(', ')})`
+const hexOf=v=>'#'+v.map(x=>Math.round(Math.max(0,Math.min(1,x))*255).toString(16).padStart(2,'0')).join('')
+let bad=null
+function ink(){const c=shaders[at].code;if($('code').value!==c)$('code').value=c
+ $('hl').innerHTML=c.split('\n').map(paintCode).join('\n')+'\n'
+ $('nums').innerHTML=c.split('\n').map((_,i)=>bad&&bad.line===i+1?`<b>${i+1}</b>`:i+1).join('\n')
+ $('err').hidden=!bad;if(bad)$('err').textContent=`${bad.line?`Line ${bad.line}: `:''}${bad.text}. Still showing the last version that worked.`}
+/* A control writes its value back into the code, so what you copy is what you see. */
+function knobs(){const s=shaders[at];$('knobs').textContent='';s.u.forEach(u=>{
+ const l=document.createElement('label'),o=document.createElement('output'),n=document.createElement('input');l.append(u.name.replace(/_/g,' '),o,n);o.textContent=(u.type==='float'?text(u):hexOf(u.val))
+ if(u.type==='float')Object.assign(n,{type:'range',min:u.min,max:u.max,step:(u.max-u.min)/200||.01,value:u.val});else Object.assign(n,{type:'color',value:hexOf(u.val)})
+ n.oninput=()=>{u.val=u.type==='float'?+n.value:[1,3,5].map(k=>parseInt(n.value.slice(k,k+2),16)/255);o.textContent=(u.type==='float'?text(u):hexOf(u.val))
+  s.code=s.code.replace(new RegExp(`^(\\s*uniform\\s+\\w+\\s+${u.name}\\b[^=;]*?)\\s*(=[^;]*)?;`,'m'),(_,a)=>`${a} = ${text(u)};`);ink();draw()}
+ $('knobs').append(l)})}
+let typing=0
+function rebuild(){typing=0;const s=shaders[at],was=JSON.stringify(s.u);bad=build(s);ink();if(JSON.stringify(s.u)!==was)knobs();draw()}
+$('code').oninput=()=>{shaders[at].code=$('code').value;ink();clearTimeout(typing);typing=setTimeout(rebuild,250)}
+$('code').onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();$('code').blur()}
+ if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();document.execCommand('insertText',false,'\t')}}
+function show(){const s=shaders[at];clearTimeout(typing);$('title').textContent=s.t;$('desc').textContent=s.s;bad=build(s);ink();knobs();address();paint($('minic'),s,3);draw()}
+
+function swap(fn){document.startViewTransition&&!document.hidden?document.startViewTransition(fn):fn()}
+function open(){swap(()=>{opened=true;$('stage').hidden=true;$('page').hidden=false;$('page').classList.add('in');scrollTo(0,0);show();stills($('strip'))})}
+function close(){swap(()=>{opened=false;$('page').hidden=true;$('page').classList.remove('in');$('stage').hidden=false;select(at);stills($('grid'))})}
+$('A').onclick=open;$('back').onclick=close
+$('pause').textContent=paused?'Play':'Pause'
+$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Play':'Pause'}
+$('reset').onclick=()=>{shaders[at].code=shaders[at].orig;show()}
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(shaders[at].code);$('copy').textContent='Copied'}catch{$('copy').textContent='Copy blocked here'}
+ setTimeout(()=>$('copy').textContent='Copy code',1500)}
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>select(at+ +b.dataset.m))
+onkeydown=e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return
+ if(opened){if(e.key==='Escape'||e.key==='b')close();return}
+ const d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-3,ArrowDown:3}[e.key];if(d)select(at+d)
+ if(e.key==='a'||(e.key==='Enter'&&e.target===document.body))open()}
+
+function fit(){const p=matchMedia('(orientation:portrait) and (max-width:700px)').matches
+ const k=p?Math.min(innerWidth/390,innerHeight/844)*.97:Math.min(innerWidth*.86/1240,(innerHeight-60)*.94/640)
+ $('body').style.transform=`scale(${k})`}
+if(embedded)$('mock').hidden=true
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{const p=b.dataset.v==='phone'
+ document.querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',x===b))
+ $('phone').hidden=!p;$('phone').innerHTML='';if(p){const f=document.createElement('iframe');f.name='embed';f.title='Phone preview';f.srcdoc=SOURCE;$('phone').append(f)}})
+onresize=()=>{fit();stills(opened?$('strip'):$('grid'))}
+fit();select(0);stills($('grid'));requestAnimationFrame(frame)
+</script>
+</body>
+</html>

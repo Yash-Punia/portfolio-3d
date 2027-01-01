@@ -37,7 +37,7 @@ const FILL: CSSProperties = {
 }
 
 /**
- * A project's cover at a given authored size, or a quiet panel with nothing on
+ * A project's (or a post's) cover at a given authored size, or a quiet panel with nothing on
  * it when the field is empty — the title is always set beside it, so a blank
  * frame is not a broken one.
  */
@@ -47,7 +47,7 @@ export function Cover({
   height,
   eager = false,
 }: {
-  project: Project
+  project: Pick<Project, 'cover'>
   width: number
   height: number
   eager?: boolean

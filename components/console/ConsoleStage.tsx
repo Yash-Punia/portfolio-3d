@@ -1,12 +1,23 @@
 'use client'
 
 import dynamic from 'next/dynamic'
+import {usePathname, useRouter} from 'next/navigation'
 import {useEffect, useState, useSyncExternalStore} from 'react'
 
-import {accept} from '@/components/console/actions'
+import {accept, setNavigate} from '@/components/console/actions'
+import {useAddress} from '@/components/console/address'
 import type {ConsoleContent} from '@/components/console/content'
-import {SCREEN_LABELS, useDevice} from '@/components/console/device'
+import {useDevice} from '@/components/console/device'
 import {useInput, type Direction, type FocusTarget} from '@/components/console/input'
+import {
+  gridMove,
+  LAB_COLUMNS,
+  postPath,
+  SCREEN_LABELS,
+  screensOf,
+  shaderPath,
+  viewAt,
+} from '@/components/console/routes'
 import {Skeleton} from '@/components/console/Skeleton'
 import {useConsole} from '@/components/console/store'
 import {failWebgl, useWebgl, WebglBoundary} from '@/components/console/webgl'
@@ -58,6 +69,11 @@ function pressAction(cap: FocusTarget, content: ConsoleContent) {
   useConsole.getState().back()
 }
 
+/** Whether the console is what the visitor is looking at, or a page is up over it. */
+function isShowing(content: ConsoleContent) {
+  return viewAt(window.location.pathname, content) !== null
+}
+
 /** Keystrokes belong to whatever the visitor is typing in, if anything. */
 function isTyping() {
   const active = document.activeElement
@@ -71,14 +87,14 @@ function isTyping() {
  * Keyboard control, on the DOM side so it works before the three.js chunk
  * lands. The arrow keys are the D-pad — they write the same held direction it
  * does, which is what makes it rock under a keystroke. `Escape` is B, `Enter`
- * and `Space` are A, and the letters press their caps. `X` walks the tabs: it
- * has no cap any more, but a keyboard still needs a way to About.
+ * and `Space` are A, and the letters press their caps. `X` walks the tabs, a
+ * shortcut for ▲ onto the strip and ▶ along it.
  */
 function useConsoleKeys(content: ConsoleContent) {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
-      if (isTyping()) return
+      if (isTyping() || !isShowing(content)) return
 
       if (event.key === 'Escape') {
         useInput.getState().pressSlot('B')
@@ -104,7 +120,7 @@ function useConsoleKeys(content: ConsoleContent) {
 
       if (event.key.toLowerCase() === 'x') {
         event.preventDefault()
-        useConsole.getState().nextScreen()
+        useConsole.getState().stepScreen(1, screensOf(content), true)
         return
       }
 
@@ -142,7 +158,7 @@ const FOCUS_TARGETS: FocusTarget[] = ['A', 'B']
  * The visually-hidden landmark renders a button per project; `ConsoleControls`
  * renders one per cap. Focusing a project's button selects it on the shelf and
  * activating it opens its page; focusing a cap's twin lights the cap. Delegated
- * from `document`, so `app/page.tsx` stays a Server Component.
+ * from `document`, so the page stays a Server Component.
  */
 function useLandmarkFocus() {
   useEffect(() => {
@@ -152,9 +168,9 @@ function useLandmarkFocus() {
       return FOCUS_TARGETS.find((slot) => slot === value) ?? null
     }
 
-    function indexOf(target: EventTarget | null): number | null {
+    function indexOf(target: EventTarget | null, list = 'project'): number | null {
       if (!(target instanceof HTMLElement)) return null
-      const value = target.closest('[data-project-index]')?.getAttribute('data-project-index')
+      const value = target.closest(`[data-${list}-index]`)?.getAttribute(`data-${list}-index`)
       if (value === null || value === undefined) return null
       const index = Number(value)
       return Number.isInteger(index) ? index : null
@@ -162,9 +178,18 @@ function useLandmarkFocus() {
 
     function onFocus(event: FocusEvent) {
       useInput.getState().focusSlot(controlOf(event.target))
+      const state = useConsole.getState()
+      for (const [name, screen, list] of [
+        ['shader', 'lab', 'labIndex'],
+        ['post', 'blog', 'postIndex'],
+      ] as const) {
+        const at = indexOf(event.target, name)
+        if (at === null) continue
+        state.setScreen(screen)
+        state.select(list, at)
+      }
       const index = indexOf(event.target)
       if (index === null) return
-      const state = useConsole.getState()
       if (state.screen !== 'games') state.setScreen('games')
       state.setGameIndex(index)
     }
@@ -190,12 +215,14 @@ function useLandmarkFocus() {
   }, [])
 }
 
-/** The one scrolling box on the glass, nudged by the D-pad's up and down. */
-function scrollBox(direction: 'up' | 'down') {
+/** The one scrolling box on the glass, nudged by the D-pad's up and down. False when there is no further to go up. */
+function scrollBox(direction: 'up' | 'down'): boolean {
   const box = document.querySelector('[data-glass] [data-scroll]')
-  if (!(box instanceof HTMLElement)) return
+  if (!(box instanceof HTMLElement)) return false
+  if (direction === 'up' && box.scrollTop < 1) return false
   const step = box.clientHeight * 0.4
   box.scrollBy({top: direction === 'up' ? -step : step, behavior: 'smooth'})
+  return true
 }
 
 /**
@@ -204,23 +231,44 @@ function scrollBox(direction: 'up' | 'down') {
  * - Games: left and right walk the shelf.
  * - A project page: left and right step to the neighbouring game, up and down
  *   scroll the write-up.
+ * - Lab: all four walk the grid. Blog: up and down walk the list.
  * - About: up and down walk the Experience index, and scroll on past the ends.
+ * - Up off the top of any tab lands on the tab strip, where left and right
+ *   change tab and down (or A) goes back in.
  */
 function move(direction: Direction, content: ConsoleContent) {
   const state = useConsole.getState()
   const vertical = direction === 'up' || direction === 'down'
   const delta = direction === 'up' || direction === 'left' ? -1 : 1
 
+  if (state.isOnTabs) {
+    if (!vertical) state.stepScreen(delta, screensOf(content))
+    else if (direction === 'down') state.setOnTabs(false)
+    return
+  }
+
   if (state.screen === 'games') {
     if (!vertical) return state.moveGame(delta, content.projects.length)
     if (state.isProjectOpen) scrollBox(direction)
+    else if (direction === 'up') state.setOnTabs(true)
     return
+  }
+
+  if (state.screen === 'lab' || state.screen === 'blog') {
+    const [list, count, columns] =
+      state.screen === 'lab'
+        ? (['labIndex', content.shaders.length, LAB_COLUMNS] as const)
+        : (['postIndex', content.posts.length, 1] as const)
+    if (columns === 1 && !vertical) return
+    const next = gridMove(state[list], direction, columns, count)
+    return next === null ? state.setOnTabs(true) : state.select(list, next)
   }
 
   if (!vertical) return
   const before = state.rowIndex
   state.moveRow(delta, content.timeline.length)
-  if (useConsole.getState().rowIndex === before) scrollBox(direction)
+  if (useConsole.getState().rowIndex !== before) return
+  if (!scrollBox(direction) && direction === 'up') state.setOnTabs(true)
 }
 
 /**
@@ -253,7 +301,7 @@ function useWheelShelf(content: ConsoleContent) {
 
     function onWheel(event: WheelEvent) {
       const {screen, isProjectOpen, moveGame} = useConsole.getState()
-      if (screen !== 'games' || isProjectOpen) return
+      if (screen !== 'games' || isProjectOpen || !isShowing(content)) return
       if (event.target instanceof Element && event.target.closest('[data-scroll]')) return
 
       const now = performance.now()
@@ -287,8 +335,17 @@ function useAnnouncement(content: ConsoleContent): string {
   const isProjectOpen = useConsole((state) => state.isProjectOpen)
   const isTrailerPlaying = useConsole((state) => state.isTrailerPlaying)
   const rowIndex = useConsole((state) => state.rowIndex)
+  const labIndex = useConsole((state) => state.labIndex)
+  const postIndex = useConsole((state) => state.postIndex)
+  const isOnTabs = useConsole((state) => state.isOnTabs)
 
   if (isBooting) return 'Console on'
+  if (isOnTabs) return `Tabs, ${SCREEN_LABELS[screen]}`
+
+  if (screen === 'lab' || screen === 'blog') {
+    const [list, at] = screen === 'lab' ? [content.shaders, labIndex] : [content.posts, postIndex]
+    return `${SCREEN_LABELS[screen]}, ${list[at]?.title ?? ''}, ${at + 1} of ${list.length}`
+  }
 
   if (screen !== 'games') {
     const entry = content.timeline[rowIndex]
@@ -304,9 +361,38 @@ function useAnnouncement(content: ConsoleContent): string {
   return `Games, ${name}, ${index + 1} of ${content.projects.length}`
 }
 
+/** The selected shader's or post's page, fetched ahead, so A opens it at once. */
+function usePrefetch(content: ConsoleContent, away: boolean) {
+  const router = useRouter()
+  const screen = useConsole((state) => state.screen)
+  const shader = content.shaders[useConsole((state) => state.labIndex)]
+  const post = content.posts[useConsole((state) => state.postIndex)]
+  const href =
+    screen === 'lab' && shader
+      ? shaderPath(shader)
+      : screen === 'blog' && post
+        ? postPath(post)
+        : null
+
+  useEffect(() => {
+    if (href && !away) router.prefetch(href)
+  }, [router, href, away])
+}
+
 export function ConsoleStage({content}: {content: ConsoleContent}) {
   const device = useDevice()
   const webglOk = useWebgl()
+  const router = useRouter()
+  // A post, a shader or a 404 is up over the console.
+  const pathname = usePathname()
+  const away = viewAt(pathname, content) === null
+  // Someone who came for a post should not download a console they cannot see.
+  const [shown, setShown] = useState(!away)
+  if (!away && !shown) setShown(true)
+
+  useEffect(() => setNavigate((href) => router.push(href)), [router])
+  useAddress(content, away ? pathname : null)
+  usePrefetch(content, away)
   useConsoleKeys(content)
   useLandmarkFocus()
   useDirectionalInput(content)
@@ -329,10 +415,10 @@ export function ConsoleStage({content}: {content: ConsoleContent}) {
         // Inside this, the arrow keys and letters are the console's, not the
         // screen reader's. The landmark in the page is the readable copy.
         aria-label="Yash Punia's portfolio, as a handheld console"
-        className="fixed inset-0"
+        className="stage fixed inset-0"
         role="application"
       >
-        {webglOk ? (
+        {!shown ? null : webglOk ? (
           <WebglBoundary onError={failWebgl}>
             <Scene content={content} device={device} />
           </WebglBoundary>

@@ -1,4 +1,3 @@
-import type {Screen} from '@/components/console/store'
 import {useMediaQuery} from '@/components/console/useMediaQuery'
 
 /**
@@ -17,15 +16,4 @@ export type Device = 'desk' | 'handheld'
 /** `desk` on the server, which is what the first paint of a desktop wants. */
 export function useDevice(): Device {
   return useMediaQuery('(orientation: portrait)') ? 'handheld' : 'desk'
-}
-
-/**
- * The tabs, in the order X walks them — the same on both consoles. About holds
- * the profile, the links and the Experience index (design turn 6).
- */
-export const SCREENS: Screen[] = ['games', 'about']
-
-export const SCREEN_LABELS: Record<Screen, string> = {
-  games: 'Games',
-  about: 'About',
 }

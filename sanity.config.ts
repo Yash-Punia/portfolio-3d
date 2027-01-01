@@ -35,6 +35,8 @@ export default defineConfig({
               .child(S.document().schemaType(SINGLETON).documentId(SINGLETON)),
             S.divider(),
             S.documentTypeListItem('project').title('Projects'),
+            S.documentTypeListItem('shader').title('Shaders'),
+            S.documentTypeListItem('post').title('Blog posts'),
             S.documentTypeListItem('timelineEntry').title('Timeline'),
             S.documentTypeListItem('socialLink').title('Social links'),
           ]),

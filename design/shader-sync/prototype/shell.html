@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>Scene</title>
+<style>html,body{margin:0;height:100%;background:#0b0b0a;overflow:hidden}canvas{display:block;width:100%;height:100%;outline:none}</style>
+<canvas id="canvas" tabindex="0"></canvas>
+<script src="$GODOT_URL"></script>
+<script>
+const pack = new URLSearchParams(location.search).get('pack')
+window.labSend = (text) => parent.postMessage({lab: JSON.parse(text)}, '*')
+addEventListener('message', (e) => { if (e.source === parent && e.data?.type) window.labReceive?.(JSON.stringify(e.data)) })
+const engine = new Engine($GODOT_CONFIG)
+engine.startGame({...(pack ? {mainPack: pack} : {}), onProgress: (now, all) => parent.postMessage({lab: {type: 'progress', now, all}}, '*')})
+  .catch((e) => parent.postMessage({lab: {type: 'failed', text: String(e)}}, '*'))
+</script>

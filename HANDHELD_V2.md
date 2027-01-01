@@ -9,7 +9,7 @@ About follows a later export, "About Experience v2" (turn 6), in `design/experie
 the desk's About, 6b the handheld's. It has its own copy of the same two runtime files.
 
 For this branch, this file supersedes the console/firmware sections of `CLAUDE.md`. The data layer,
-`app/page.tsx`'s fetching, the sr-only landmark and the JSON-LD are unchanged.
+The page's fetching (now `app/(site)/content.ts`), the sr-only landmark and the JSON-LD are unchanged.
 
 ## What changed
 
@@ -65,6 +65,8 @@ components/console/
   ConsoleStage.tsx  DOM side: keys, landmark focus, D-pad stream → move(), wheel, aria-live, sr-only cap twins, mounts TunePanel on ?tune
   Scene.tsx         Canvas (frameloop="demand"), camera fit (zoomFor), lights, Rig (drag-to-rotate), picks Desk | Handheld
   FlatScreen.tsx    no-WebGL fallback: the same screen as plain DOM, scaled to fit
+  routes.ts         addresses ↔ views, tab list, grid moves; pure and server-safe
+  address.ts        useAddress: keeps the URL, the history and the store in step
   store.ts          useConsole: screen, gameIndex, isProjectOpen, isTrailerPlaying, rowIndex, isBooting, muted
   actions.ts        openGame(project) / accept(content)
   content.ts        server-safe data helpers (projectFacts, projectKicker, primaryLink, trailerOf, profileLinks, downloadResume, entryYears, …)
@@ -85,6 +87,10 @@ components/screen/    the glass (DOM only, no three imports)
   parts.tsx            Glass, Boot, Tabs, Shelf, Pill, ResumePill, Hints, Facts, WriteUp, TrailerSlot, Pager, Avatar, LinkIcons, Experience
   media.tsx            Cover / GalleryImage (Sanity CDN at 2×, LQIP), KeyArt + dwell preview (useDwell)
 ```
+
+The Lab and the Blog add `components/screen/library.tsx` (both on the glass), `components/shader/`
+(translator, WebGL, the shader page), `components/reader/` (the header, post body, theme switch) and
+`app/(site)/` (the pages and `reader.css`).
 
 ## The tune (`?tune`)
 
@@ -163,6 +169,10 @@ The defaults below include the user's own **Save as default** session.
 | `x` key (no cap)    | next tab (wraps)                                             | next tab                          | next tab                                            |
 | "Résumé ↓" on About | —                                                            | —                                 | download the résumé                                 |
 
+▲ off the top of any tab lands on the tab strip: ◀ ▶ change tab, ▼ or A goes back in. In the Lab all
+four directions walk the grid; in the Blog ▲ ▼ walk the list. A opens the item's page, and Escape on
+that page returns.
+
 - **Taps:**
   - Everything on the glass is tappable: tabs, tiles, the pager arrows, "‹ Games", the
     Experience rows (a tap opens that row), the link icons and the résumé pill.
@@ -229,6 +239,70 @@ The defaults below include the user's own **Save as default** session.
 - `Glass` stops `pointerdown` and `click` at its root, because drei `<Html>` mounts inside R3F's
   event source.
 - `frameloop="demand"`: there is no idle drift any more. Springs and commits invalidate.
+
+## Lab, Blog and addresses
+
+Agreed with the user on 2026-12-31 and built the same day. The mockups are `design/shaders/mockup.html`
+and `design/blog/mockup.html`.
+
+**The rule:** browse on the console, open on a page. The glass is good for picking something and too
+small for reading or code. Opening an item grows the glass into a normal scrolling page. The small
+console in that page's header leads back to the same item in the list.
+
+**Unchanged:** the site opens on Games, and the shelf keeps the Studio's `order`, which the user sorts
+by priority.
+
+### Addresses
+
+| Address                            | What                                        |
+| ---------------------------------- | ------------------------------------------- |
+| `/`, `/shaders`, `/blog`, `/about` | the console, on that tab                    |
+| `/projects/<slug>`                 | the console, with that game's page open     |
+| `/shaders/<slug>`, `/blog/<slug>`  | a real page over the console                |
+| `/simulations/<name>/…`            | a web build's files, for a post's Run frame |
+| `/lab/<file>`                      | a shader's picture or packed scene          |
+| `/godot/<version>/…`               | the Godot engine the scenes run in          |
+
+- The console lives in `app/(site)/layout.tsx`, so it stays mounted under a page. It is not downloaded
+  until a console address is first shown. `[[...path]]` serves all the console addresses.
+- `routes.ts` is the pure mapping (tested), and `address.ts` keeps the URL and the store in step.
+  Going in pushes, sideways replaces, stepping out goes back.
+
+### Lab
+
+- Lab and Blog tabs appear with their first published item. No empty tabs.
+- Every shader is drawn by one off-page WebGL context (`components/shader/gl.ts`). Only the chosen one
+  animates. It is off the page so that losing it does not trip the console's own 3D fallback.
+- The page has code on the left; on the right, the shader, its parameters directly below, then the
+  others. On a phone the shader sticks to the top.
+- The code text is the only state. A control rewrites its own `uniform` line, so Copy gives what is on
+  screen. Edits are never saved. A version that fails to compile leaves the last good one running.
+- `godot.ts` runs `canvas_item` shaders' `fragment()`. Not supported: `varying`, `#include`, `light()`,
+  `vertex()`. A shader that needs those, or is `spatial`, names a `scene` and runs in Godot.
+- A `hint_screen_texture` shader runs on a picture of its scene, given as a texture. `top` ("Starts at")
+  is how far down that picture the shader's rectangle begins, so water can cover the lower half.
+- Textures follow Godot's filter hints. No mipmaps unless the hint says so: they draw seams.
+- **Shaders come from GitHub, not Sanity.** Pushing to `shader-library-godot` is publishing: every folder
+  in `shaders/` with a `lab.json` gets a page, with no work here. `lab/github.ts` reads them; that repo's
+  `CLAUDE.md` says what a folder needs. The plan and the reasons are in `design/shader-sync/PLAN.md`.
+- The repo is private. `/lab/<file>` serves only files a current `lab.json` names.
+- **Live scenes:** "Run it live" loads Godot and the scene pack, about 15 MB, in a sandboxed frame
+  (`Scene.tsx`). A GitHub Action over there makes the pack. Until it has, the page shows the cover.
+- "Run it live" cannot work on a Vercel preview that asks for a login: the sandboxed frame has no cookies, so
+  its files are refused. The public site has no login. Test scenes there or with a local build.
+- A scene shader is read at the commit its pack was made from, so its code is never ahead of its scene.
+- The engine in `public/godot/4.8/` must match `GODOT_VERSION` in that repo's `lab.yml`. To change it,
+  export any scene for the web with the new version, and copy its `index.js`, `index.wasm` and worklets
+  into a new folder. Update the size in `index.html` and `ENGINE` in `Scene.tsx`.
+- If GitHub fails, the last good pages stay up. That is why both webhooks use `'max'` and
+  not `{expire: 0}`. A deploy needs GitHub, so a dead token stops the next deploy, with an error that says so.
+
+### Blog
+
+- Posts open dark. The Light/Dark switch is remembered.
+- A simulation is loaded only when Run is pressed. Put the build in `public/simulations/<name>/`. Only
+  that path may run WebAssembly.
+- There is no Simulations section yet. Add one when there are simulations to list.
 
 ## Verifying
 

@@ -48,14 +48,12 @@ export async function POST(request: Request) {
   }
 
   /*
-    `{expire: 0}` rather than the recommended `"max"`: on a one-page portfolio
-    with four small queries, blocking the next single request is cheaper than
-    telling an editor who just hit Publish that their change will appear on the
-    visit after this one. The `max` profile is the right call for a site with
-    traffic to protect; this one has a handful of readers and one author who
-    needs to trust the button.
+    `'max'` marks the pages old and keeps them until new ones are built: the next
+    visit starts that, and the one after it sees the change. `{expire: 0}` would
+    show it one visit sooner, but it drops the old pages first, so if Sanity or
+    GitHub then failed to answer, every page would be an error.
   */
-  revalidateTag(tag, {expire: 0})
+  revalidateTag(tag, 'max')
 
   return Response.json({revalidated: true, tag, now: Date.now()})
 }

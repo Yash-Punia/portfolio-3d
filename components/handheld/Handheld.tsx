@@ -5,7 +5,7 @@ import {useMemo} from 'react'
 
 import {accept} from '@/components/console/actions'
 import type {ConsoleContent} from '@/components/console/content'
-import {htmlScale} from '@/components/console/htmlScale'
+import {htmlScale, positionHtml} from '@/components/console/htmlScale'
 import {useConsole} from '@/components/console/store'
 import {useT} from '@/components/console/tune'
 import {DPad, RoundCap} from '@/components/handheld/controls'
@@ -77,7 +77,9 @@ export function Handheld({content}: {content: ConsoleContent}) {
       </mesh>
       <Html
         center
+        className="html-mount"
         position={[glassX, glassY, 0.006]}
+        ref={positionHtml}
         scale={htmlScale(glassW, t.hhGlassWidth)}
         transform
         zIndexRange={[10, 0]}

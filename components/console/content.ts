@@ -1,4 +1,5 @@
 import type {
+  PostsQueryResult,
   ProjectsQueryResult,
   SiteSettingsQueryResult,
   SocialLinksQueryResult,
@@ -6,25 +7,43 @@ import type {
 } from '@/sanity.types'
 
 /**
- * Everything the console renders that came from Sanity, passed down the tree as
+ * Everything the console renders, from Sanity and (the shaders) GitHub, passed down the tree as
  * props rather than through a context: React context does not cross R3F's
  * separate reconciler without drei's `useContextBridge`. Every field is
  * nullable, so each control handles its own empty case — the dataset starts
  * empty and fills up over time.
  *
- * Server-safe: `app/page.tsx` imports this, so nothing here touches the store.
+ * Server-safe: `app/(site)` imports this, so nothing here touches the store.
  */
 export interface ConsoleContent {
   settings: SiteSettingsQueryResult
   socialLinks: SocialLinksQueryResult
   projects: ProjectsQueryResult
   timeline: TimelineQueryResult
+  shaders: Shader[]
+  posts: PostsQueryResult
 }
 
 export type ButtonSlot = 'A' | 'B'
 export type SocialLink = SocialLinksQueryResult[number]
 export type Project = ProjectsQueryResult[number]
 export type TimelineEntry = TimelineQueryResult[number]
+export type Post = PostsQueryResult[number]
+
+/** One shader in the Lab. Read from GitHub, not Sanity: `lab/github.ts`. */
+export interface Shader {
+  _id: string
+  slug: string
+  title: string
+  summary: string | null
+  code: string
+  cover: string | null
+  textures: Array<{name: string; url: string | null}>
+  /** How far down the picture a 2D shader starts, 0 to 1. */
+  top: number
+  /** Set when it runs in Godot. No `pack`: GitHub has not packed it yet, so its picture is shown. */
+  scene: {path: string; shader: string; pack: string | null; size: number} | null
+}
 
 /**
  * A project's specification, in the order the hidden landmark lists it.
@@ -251,6 +270,18 @@ export function openLink(url: string) {
  */
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
+/** `2026-12-20` → `20 Dec 2026`. */
+export function dayLabel(date: string | null): string | null {
+  const month = monthLabel(date)
+  return date && month ? `${Number(date.slice(8, 10))} ${month}` : null
+}
+
+/** A post's date and reading time, at 200 words a minute. */
+export function postMeta(post: {publishedAt: string | null; words: number | null}): string {
+  const read = `${Math.max(1, Math.round((post.words ?? 0) / 200))} min read`
+  return [dayLabel(post.publishedAt), read].filter(Boolean).join(', ')
+}
+
 /** `2022-02-01` → `Feb 2022`. */
 export function monthLabel(date: string | null): string | null {
   if (!date) return null
@@ -281,4 +312,11 @@ export function entryYears(
 export function counter(index: number, count: number): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${pad(index + 1)} / ${pad(count)}`
+}
+
+/** The site's own title: the front page's, and the one everything else falls back to. */
+export function siteTitle(settings: SiteSettingsQueryResult | null): string | undefined {
+  const name = settings?.fullName
+  const role = settings?.title
+  return settings?.seo?.metaTitle ?? (name && role ? `${name} — ${role}` : (name ?? undefined))
 }

@@ -1,25 +1,29 @@
-import {ConsoleStage} from '@/components/console/ConsoleStage'
+import type {Metadata} from 'next'
+import {notFound} from 'next/navigation'
+import Link from 'next/link'
+
+import {getContent, itemMetadata, jsonLd, shareImage} from '@/app/(site)/content'
+import {siteUrl} from '@/app/site'
 import {
   descriptionParagraphs,
   entryDates,
   isLocalHref,
+  postMeta,
   projectMeta,
   RESUME_FILENAME,
   RESUME_LABEL,
   resumeHref,
 } from '@/components/console/content'
-import type {FilteredResponseQueryOptions} from 'next-sanity'
-import {draftMode} from 'next/headers'
-
-import {siteUrl} from '@/app/site'
-import {readToken, type CacheTag} from '@/sanity/env'
-import {client} from '@/sanity/lib/client'
 import {
-  projectsQuery,
-  siteSettingsQuery,
-  socialLinksQuery,
-  timelineQuery,
-} from '@/sanity/lib/queries'
+  pathOf,
+  postPath,
+  projectPath,
+  SCREEN_LABELS,
+  shaderPath,
+  viewAt,
+} from '@/components/console/routes'
+import {client} from '@/sanity/lib/client'
+import {projectsQuery} from '@/sanity/lib/queries'
 import type {
   ProjectsQueryResult,
   SiteSettingsQueryResult,
@@ -94,35 +98,48 @@ function personSchema(content: {
   }
 }
 
+type Props = PageProps<'/[[...path]]'>
+
 /**
- * How one query is read: from the cache and tagged for the webhook, or straight
- * from Sanity's `drafts` perspective while an editor is previewing.
+ * Every address the console itself answers to: `/`, a tab, or a project. They
+ * are one page, because they are one object; `address.ts` moves between them
+ * without loading anything. This only decides what a cold load may ask for.
  */
-function read(isDraft: boolean, tag: CacheTag): FilteredResponseQueryOptions {
-  return isDraft
-    ? {cache: 'no-store', perspective: 'drafts'}
-    : {cache: 'force-cache', next: {tags: [tag]}, perspective: 'published'}
+export async function generateStaticParams() {
+  // Not `getContent`: there is no request here to be in draft mode.
+  const projects = await client.fetch(projectsQuery)
+  const slugs = projects.flatMap(({slug}) => (slug ? [{path: ['projects', slug]}] : []))
+  return [{path: []}, {path: ['about']}, ...slugs]
 }
 
-export default async function Home() {
-  /*
-    Draft mode (SPEC §3). Sanity serves drafts from a different perspective and
-    only to a token, so unlike a CMS with one URL for both, the fetch itself has
-    to change: a token-bearing client on the `drafts` perspective, uncached,
-    because a preview that could be served from a cache is not a preview.
+async function find({params}: Props) {
+  const {path = []} = await params
+  const content = await getContent()
+  return {content, view: viewAt(`/${path.join('/')}`, content)}
+}
 
-    Published rendering is untouched — `isEnabled` is false for every visitor,
-    and the four tagged `force-cache` fetches are what the webhook invalidates.
-  */
-  const {isEnabled: isDraft} = await draftMode()
-  const reader = isDraft && readToken ? client.withConfig({token: readToken}) : client
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const {content, view} = await find(props)
+  // The front page is the site: the layout already describes it.
+  if (!view || (view.screen === 'games' && !view.isProjectOpen)) return {}
+  const name = content.settings?.fullName
+  const project = view.isProjectOpen ? content.projects[view.gameIndex ?? 0] : undefined
+  if (!project) {
+    return itemMetadata({title: SCREEN_LABELS[view.screen], path: pathOf(view, content), name})
+  }
+  return itemMetadata({
+    title: project.title,
+    description: project.blurb,
+    path: projectPath(project),
+    image: shareImage(project.cover),
+    name,
+  })
+}
 
-  const [settings, socialLinks, projects, timeline] = await Promise.all([
-    reader.fetch(siteSettingsQuery, {}, read(isDraft, 'siteSettings')),
-    reader.fetch(socialLinksQuery, {}, read(isDraft, 'socialLink')),
-    reader.fetch(projectsQuery, {}, read(isDraft, 'project')),
-    reader.fetch(timelineQuery, {}, read(isDraft, 'timelineEntry')),
-  ])
+export default async function ConsolePage(props: Props) {
+  const {content, view} = await find(props)
+  if (!view) notFound()
+  const {settings, socialLinks, projects, timeline, shaders, posts} = content
 
   const resume = resumeHref(settings)
 
@@ -136,23 +153,9 @@ export default async function Home() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(personSchema({settings, socialLinks, projects})),
+          __html: jsonLd(personSchema({settings, socialLinks, projects})),
         }}
       />
-
-      {/*
-        The one thing on the page that is not the console. A preview that does
-        not say it is a preview is how unpublished copy gets mistaken for the
-        live site — and the way out has to be visible, because the cookie
-        outlives the tab that set it.
-      */}
-      {isDraft ? (
-        <a className="draft-banner" href="/api/draft/disable">
-          Draft mode — showing unpublished edits. Leave preview.
-        </a>
-      ) : null}
-
-      <ConsoleStage content={{settings, socialLinks, projects, timeline}} />
 
       <main className="sr-only">
         {settings?.fullName ? <h1>{settings.fullName}</h1> : null}
@@ -213,6 +216,41 @@ export default async function Home() {
             ) : null}
           </article>
         ))}
+        {/*
+          The Lab and the Blog. Links, not buttons: each opens a real page, and
+          focusing one selects it on the glass the way a project's button does.
+        */}
+        {shaders.length > 0 ? (
+          <>
+            <h2>Shaders</h2>
+            <ul>
+              {shaders.map((shader, index) => (
+                <li key={shader._id}>
+                  <Link data-shader-index={index} href={shaderPath(shader)} prefetch={false}>
+                    {shader.title}
+                  </Link>
+                  {shader.summary ? <p>{shader.summary}</p> : null}
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+        {posts.length > 0 ? (
+          <>
+            <h2>Blog</h2>
+            <ul>
+              {posts.map((post, index) => (
+                <li key={post._id}>
+                  <Link data-post-index={index} href={postPath(post)} prefetch={false}>
+                    {post.title}
+                  </Link>
+                  <p>{postMeta(post)}</p>
+                  {post.summary ? <p>{post.summary}</p> : null}
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
         {/*
           The timeline's entries, in axis order, for the same reason — grouped by
           `kind`, which the axis shows by position and a document has to say.

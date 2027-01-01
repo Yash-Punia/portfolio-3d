@@ -2,7 +2,7 @@ import {create} from 'zustand'
 import {persist} from 'zustand/middleware'
 
 import {play, type Cue} from '@/components/console/audio'
-import {SCREENS} from '@/components/console/device'
+import type {View} from '@/components/console/routes'
 
 /**
  * The one console store. It lives outside the canvas so the DOM side — the
@@ -10,10 +10,11 @@ import {SCREENS} from '@/components/console/device'
  * state as the meshes inside it.
  *
  * Handheld v2 (see HANDHELD_V2.md): the console is always on. The screen is a
- * console home with two tabs — Games and About — and a project page that opens
- * over Games.
+ * console home with tabs — Games, Lab, Blog, About — and a project page that
+ * opens over Games. Shaders and posts open as real pages, which are routes, not
+ * state (`routes.ts`).
  */
-export type Screen = 'games' | 'about'
+export type Screen = 'games' | 'lab' | 'blog' | 'about'
 
 /** No wrap and no bounce: with one item in a list, a move is a no-op. */
 function clamp(index: number, count: number): number {
@@ -40,12 +41,21 @@ interface ConsoleState {
   screen: Screen
   /** Every way into a tab starts it from the top. */
   setScreen: (screen: Screen) => void
-  /** X on the desk: the next tab along, wrapping. */
-  nextScreen: () => void
+  /** Straight to a view, silently: the address said so, not a press. */
+  show: (view: View) => void
+  /** The D-pad is on the tab strip rather than on what is under it. */
+  isOnTabs: boolean
+  setOnTabs: (isOnTabs: boolean) => void
+  /** The tab `delta` along. The X key wraps; the D-pad on the strip does not. */
+  stepScreen: (delta: number, screens: Screen[], wrap?: boolean) => void
   /** The selected game, in `order`. Survives a trip to About and back. */
   gameIndex: number
   moveGame: (delta: number, count: number) => void
   setGameIndex: (index: number) => void
+  /** The selected shader and post. Both survive a trip to another tab, or to the page and back. */
+  labIndex: number
+  postIndex: number
+  select: (list: 'labIndex' | 'postIndex', index: number) => void
   /** The project page, over Games. */
   isProjectOpen: boolean
   openProject: () => void
@@ -82,16 +92,46 @@ export const useConsole = create<ConsoleState>()(
       setScreen: (screen) => {
         if (get().screen === screen && !get().isProjectOpen) return
         cue('section')
-        set({screen, rowIndex: 0, isProjectOpen: false, isTrailerPlaying: false})
+        set({
+          screen,
+          rowIndex: 0,
+          isProjectOpen: false,
+          isTrailerPlaying: false,
+          isOnTabs: false,
+        })
       },
-      nextScreen: () => {
-        const at = SCREENS.indexOf(get().screen)
-        get().setScreen(SCREENS[(at + 1) % SCREENS.length] ?? 'games')
+      show: ({screen, isProjectOpen, gameIndex = get().gameIndex}) => {
+        const now = get()
+        const same =
+          now.screen === screen &&
+          now.isProjectOpen === isProjectOpen &&
+          now.gameIndex === gameIndex
+        if (same) return
+        set({screen, isProjectOpen, gameIndex, isTrailerPlaying: false, isOnTabs: false})
+      },
+      isOnTabs: false,
+      setOnTabs: (isOnTabs) => {
+        if (get().isOnTabs !== isOnTabs) cue('move')
+        set({isOnTabs})
+      },
+      stepScreen: (delta, screens, wrap = false) => {
+        const {screen, isOnTabs, setScreen} = get()
+        const at = screens.indexOf(screen) + delta
+        const next = screens[wrap ? (at + screens.length) % screens.length : at]
+        if (!next) return
+        setScreen(next)
+        set({isOnTabs})
       },
       gameIndex: 0,
       moveGame: (delta, count) =>
         set({gameIndex: moved(get().gameIndex, delta, count), isTrailerPlaying: false}),
-      setGameIndex: (gameIndex) => set({gameIndex, isTrailerPlaying: false}),
+      setGameIndex: (gameIndex) => set({gameIndex, isTrailerPlaying: false, isOnTabs: false}),
+      labIndex: 0,
+      postIndex: 0,
+      select: (list, index) => {
+        if (get()[list] !== index) cue('move')
+        set({[list]: index, isOnTabs: false})
+      },
       isProjectOpen: false,
       openProject: () => {
         if (!get().isProjectOpen) cue('detail')
@@ -115,6 +155,7 @@ export const useConsole = create<ConsoleState>()(
       setRowIndex: (rowIndex) => set({rowIndex}),
       back: () => {
         const {isTrailerPlaying, isProjectOpen, screen} = get()
+        set({isOnTabs: false})
         if (isTrailerPlaying) return get().stopTrailer()
         if (isProjectOpen) return get().closeProject()
         if (screen !== 'games') get().setScreen('games')

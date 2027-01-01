@@ -19,6 +19,8 @@ const eslintConfig = defineConfig([
     'schema.json',
     // The Claude Design export the handheld v2 overhaul is built from: reference, not source.
     'design/**',
+    // Godot's own web build.
+    'public/godot/**',
   ]),
 ])
 
