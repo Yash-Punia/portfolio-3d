@@ -288,6 +288,8 @@ by priority.
 - The repo is private. `/lab/<file>` serves only files a current `lab.json` names.
 - **Live scenes:** "Run it live" loads Godot and the scene pack, about 15 MB, in a sandboxed frame
   (`Scene.tsx`). A GitHub Action over there makes the pack. Until it has, the page shows the cover.
+- "Run it live" cannot work on a Vercel preview that asks for a login: the sandboxed frame has no cookies, so
+  its files are refused. The public site has no login. Test scenes there or with a local build.
 - A scene shader is read at the commit its pack was made from, so its code is never ahead of its scene.
 - The engine in `public/godot/4.8/` must match `GODOT_VERSION` in that repo's `lab.yml`. To change it,
   export any scene for the web with the new version, and copy its `index.js`, `index.wasm` and worklets

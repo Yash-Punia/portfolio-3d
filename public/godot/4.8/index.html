@@ -17,7 +17,6 @@
   }
 </style>
 <canvas id="canvas"></canvas>
-<script src="index.js"></script>
 <script>
   // Runs a scene pack for a shader page (components/shader/Scene.tsx). The pack's own
   // runner answers the page: web/runner.gd in the shader-library-godot repo.
@@ -28,14 +27,18 @@
   addEventListener('message', (e) => {
     if (e.source === parent && e.data?.type) window.labReceive?.(JSON.stringify(e.data))
   })
-  new Engine({
-    args: [],
-    canvasResizePolicy: 2,
-    executable: 'index',
-    fileSizes: {'index.wasm': 32012415, [pack]: Number(query.get('size'))},
-    focusCanvas: false,
-    gdextensionLibs: [],
-  })
-    .startGame({mainPack: pack, onProgress: (now, all) => tell({type: 'progress', now, all})})
-    .catch((e) => tell({type: 'failed', text: String(e?.message ?? e)}))
+  const failed = (text) => tell({type: 'failed', text})
+  function start() {
+    new Engine({
+      args: [],
+      canvasResizePolicy: 2,
+      executable: 'index',
+      fileSizes: {'index.wasm': 32012415, [pack]: Number(query.get('size'))},
+      focusCanvas: false,
+      gdextensionLibs: [],
+    })
+      .startGame({mainPack: pack, onProgress: (now, all) => tell({type: 'progress', now, all})})
+      .catch((e) => failed(String(e?.message ?? e)))
+  }
 </script>
+<script src="index.js" onload="start()" onerror="failed('Its files did not download')"></script>
